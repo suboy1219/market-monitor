@@ -1,0 +1,8 @@
+{
+  "description": "Market Monitor 指数监控",
+  "projectname": "market-monitor",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": { "es6": true, "minified": true, "urlCheck": true }
+}

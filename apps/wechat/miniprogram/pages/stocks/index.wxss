@@ -1,0 +1,3 @@
+@import "../indices/index.wxss";
+.stock-header { display: flex; justify-content: space-between; align-items: center; }
+.remove { color: #91a4b7; font-size: 26rpx; padding: 16rpx; }

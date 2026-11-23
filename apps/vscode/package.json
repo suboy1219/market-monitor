@@ -1,0 +1,34 @@
+{
+  "name": "market-monitor-vscode", "displayName": "Market Monitor", "version": "0.1.0", "private": true,
+  "description": "指数和美股自选监控：侧栏、自选与状态栏报价。", "publisher": "market-monitor-local",
+  "engines": { "vscode": "^1.95.0" }, "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"], "main": "./dist/extension.js",
+  "scripts": { "build": "tsc --noEmit && node ../../scripts/build-vscode.cjs" },
+  "dependencies": { "@market-monitor/core": "0.1.0" },
+  "devDependencies": { "@types/vscode": "~1.95.0" },
+  "contributes": {
+    "commands": [
+      { "command": "marketMonitor.refresh", "title": "Market Monitor: 刷新指数" },
+      { "command": "marketMonitor.select", "title": "Market Monitor: 选择关注指数" },
+      { "command": "marketMonitor.configure", "title": "Market Monitor: 设置行情服务地址" },
+      { "command": "marketMonitor.stocks.add", "title": "Market Monitor: 添加美股自选", "icon": "$(add)" },
+      { "command": "marketMonitor.stocks.remove", "title": "Market Monitor: 移除美股自选" },
+      { "command": "marketMonitor.stocks.refresh", "title": "Market Monitor: 刷新美股", "icon": "$(refresh)" }
+    ],
+    "views": { "explorer": [{ "id": "marketMonitor.indices", "name": "指数监控" }, { "id": "marketMonitor.stocks", "name": "美股自选" }] },
+    "menus": { "view/title": [
+      { "command": "marketMonitor.refresh", "when": "view == marketMonitor.indices", "group": "navigation" },
+      { "command": "marketMonitor.select", "when": "view == marketMonitor.indices", "group": "navigation" },
+      { "command": "marketMonitor.stocks.add", "when": "view == marketMonitor.stocks", "group": "navigation" },
+      { "command": "marketMonitor.stocks.refresh", "when": "view == marketMonitor.stocks", "group": "navigation" },
+      { "command": "marketMonitor.stocks.remove", "when": "view == marketMonitor.stocks" }
+    ] },
+    "configuration": {
+      "title": "Market Monitor",
+      "properties": {
+        "marketMonitor.apiUrl": { "type": "string", "default": "http://127.0.0.1:8787", "scope": "machine", "description": "独立行情服务地址，不填写券商地址或密钥。" },
+        "marketMonitor.statusBarItems": { "type": "number", "default": 3, "minimum": 0, "maximum": 12, "description": "状态栏显示前几个关注指数；0 为隐藏。" }
+      }
+    }
+  }
+}

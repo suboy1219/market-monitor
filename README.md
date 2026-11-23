@@ -1,0 +1,129 @@
+# Market Monitor
+
+从 CPG 抽出的独立跨平台盯盘项目。第一阶段迁移指数监控，覆盖 Android、微信小程序和 VS Code。三端使用同一份指数目录、精度、涨跌单位、响应校验与过期判断。
+
+已增加美股个股自选监控：浏览器与 Android 使用「指数 / 个股」页签，微信小程序从指数页进入「美股自选」，VS Code 提供独立「美股自选」侧栏。各端支持添加/移除代码、本地保存自选、手动和前台定时刷新；共享股票代码、USD 单位、源时间和缓存合并规则。
+
+目前已迁入 12 项：VIX、CNN 恐惧贪婪、纳斯达克 100 期货、BTC、比特币恐惧贪婪、黄金期货、美元指数、WTI 原油期货、30 年美债收益率、HKD/CNY、USDT/RMB、USDC/RMB。
+
+## 项目结构
+
+```text
+apps/
+  android/                 React Native Android 项目
+  browser/                 复用 Android 页面和核心的本地浏览器预览
+  wechat/                  原生微信小程序
+  vscode/                  VS Code 侧栏和状态栏插件
+packages/
+  core/                    无平台依赖的 TypeScript 指数模型、校验、显示和合并逻辑
+services/
+  market-api/              独立 Node 行情服务与数据源适配器
+scripts/                   小程序核心同步、插件打包构建、静态检查
+tests/                     核心、HTTP 服务与客户端集成测试
+```
+
+```mermaid
+flowchart TD
+  Providers[行情数据源适配器] --> API[独立 Market API]
+  API --> Android[Android]
+  API --> WeChat[微信小程序]
+  API --> VSCode[VS Code 插件]
+  Core[共享指数核心] -.-> API
+  Core -.-> Android
+  Core -.-> WeChat
+  Core -.-> VSCode
+```
+
+## 安装和验证
+
+需要 Node.js 22 或以上。Windows PowerShell 使用 `npm.cmd`，避免本机执行策略拦截 `npm.ps1`。
+
+```powershell
+cd D:\projects\market-monitor
+npm.cmd install
+npm.cmd run check
+npm.cmd test
+```
+
+`check` 构建共享核心、行情服务和插件，检查 Android TypeScript，并验证小程序 JS/JSON。不会构建 APK。首次安装或修改核心后，需要运行 `npm.cmd run build`，让三个客户端取得共享核心的最新版本。
+
+## 启动行情服务
+
+```powershell
+npm.cmd run dev:api
+```
+
+默认仅监听 `127.0.0.1:8787`，使用从原项目迁入的公开源开发适配器。`GET /v1/indices` 返回行情；`GET /v1/indices/catalog` 返回目录；`GET /health` 返回服务状态。首次冷加载可能需要数十秒，客户端超时后可以再次刷新。数据源失败时保留最近报价及其原时间；完全无数据时返回 503。
+
+`GET /v1/stocks?symbols=AAPL,MSFT,BRK-B` 返回美股自选行情，每次最多 20 个代码。支持 `BRK.B` 与 `BRK-B` 的统一处理，不把美股与其他市场代码混用。响应包含 `market: US`、`currency: USD`、名称、常规交易时段价格、相对前收涨跌、源时间以及逐项错误。股票查询单独缓存，局部失败不清空其他股票，也不刷新旧报价的时间。合法但无报价的代码保留空白并报告错误，不代表已验证上市资格。
+
+美股开发适配器取 Yahoo 的美股普通股报价（含美股上市 ADR），只接受受支持的美国交易所、`EQUITY` 类型和 USD 币种；不混入盘前盘后价格。当前不包含 ETF、港股、A 股、历史图表和价格提醒。数据源可能限流或延迟，休市后旧报价按源时间显示。`MARKET_PROVIDER=cpg` 目前仅支持原指数接口，未接个股私有源。
+
+可以把 `.env.example` 复制为 `.env` 修改端口和来源。`.env` 不进入 Git。
+
+- `MARKET_PROVIDER=development`：独立采集公开源，不依赖原 CPG App。迁入腾讯、新浪、CoinGecko、Yahoo、CNN、Alternative.me。各源可达性不同，缺失项保持空白，不用其他品种冒充。
+- `MARKET_PROVIDER=demo`：显式演示数据，三端都会显示“演示”。用于无网络的界面联调。
+- `MARKET_PROVIDER=cpg`：可选的私有过渡适配器；仅在服务器 `.env` 中配置 `CPG_INDEX_URL` 和 `CPG_READ_KEY`。不会把原服务密钥下发给客户端，不接入交易接口。
+
+该服务当前用于本地开发，尚无公众用户认证、商业行情授权、收费、限流和生产部署配置。面向公众开放前需要接入有对应展示与分发权的数据源及用户体系。开发源的可调用性不代表商业授权。
+
+## 浏览器预览
+
+```powershell
+npm.cmd run start:browser
+```
+
+打开 `http://127.0.0.1:4173`。预览直接复用 Android 的 `App.tsx`，支持关注切换、只看关注、刷新和设置，浏览器本地保存配置。页面以手机宽度展示，修改源码后刷新浏览器即可查看。它用于界面预览，原生手势、安全区和系统集成仍需真机验证。
+
+切换「个股」后输入美股代码添加自选，也可点击 AAPL、MSFT、NVDA 试用代码。初始自选为空，不自动添加。演示模式只为固定示例股票提供虚拟数值；其他代码显示“暂无演示数据”，不会编造股票信息。自选最多 20 只，点击卡片上的“移除”删除自选。
+
+默认使用带明确提示的演示数据，不依赖外部行情网络，也不构建 APK。预览进程内置同源行情服务，无需另外启动 `dev:api`。需要查看公开源行情时，在启动前设置 `$env:MARKET_PROVIDER='development'`；恢复演示可设为 `demo`。可用 `$env:BROWSER_PORT='4174'` 调整端口。预览仅监听本机，不加载 `.env`，不发布到互联网。
+
+## Android
+
+React Native 0.83.6，独立包名 `com.marketmonitor`，使用官方对应版本模板建立 Android 工程；与原交易 App 可同时安装。需要 JDK 17、Android SDK 36 和 NDK 27.1.12297006。本机当前已安装 SDK 35，首次编译到设备前还需在 SDK Manager 安装 SDK Platform / Build Tools 36。工程配置和 JS bundle 检查不等于已完成原生编译。
+
+```powershell
+# 终端一：启动独立行情服务
+npm.cmd run dev:api
+# 终端二：启动 Metro
+npm.cmd run start:android
+```
+
+只有明确准备运行到设备时才执行 `npm.cmd run run:android`，它会编译并安装 debug 应用；本轮开发没有执行它。没有配置正式发布签名，release 不会使用模板 debug 密钥签名。
+
+模拟器默认行情地址为 `http://10.0.2.2:8787`。真机连接电脑时，在服务 `.env` 中将 `HOST` 设为电脑局域网 IP，并在 App 设置填写该 IP 的地址；也可用 `adb reverse tcp:8787 tcp:8787` 后填写 `http://127.0.0.1:8787`。HTTP 仅供 debug 局域网开发，release 禁止明文请求。
+
+支持：全部/仅关注、点击切换关注、手动/下拉刷新、前台定时刷新、切回前台刷新、本地设置与最近快照、逐项数据时间和过期标记。此阶段不含 Android 桌面小组件、后台提醒或历史图表。
+
+## 微信小程序
+
+```powershell
+npm.cmd run prepare:wechat
+```
+
+微信开发者工具导入 `apps/wechat`。默认 `touristappid` 用于建立工程；真机预览、上传和发布应在本地配置自己的 AppID。页面设置默认连接 `http://127.0.0.1:8787`，用于电脑上的开发者工具联调。本地 HTTP 调试需要在开发者工具的本地设置中允许跳过域名/HTTPS 校验；这不适用于线上发布。真机需要可达的地址。
+
+上线时必须换为自己的 HTTPS 行情服务地址并配置 request 合法域名。页面使用 `wx.request`，不会把手机侧的免费源请求逻辑复制到小程序。支持关注选择、本地缓存、定时/手动/下拉刷新、前后台生命周期。
+
+## VS Code
+
+运行 `npm.cmd run build` 后，用 VS Code 单独打开 `apps/vscode`，按 F5 启动扩展开发宿主。
+
+- 资源管理器中出现“指数监控”侧栏。
+- 默认状态栏显示前三个关注指数。
+- 命令面板提供刷新、选择关注指数、设置行情服务地址。
+- 设置 `marketMonitor.statusBarItems` 可调整状态栏条目数量。
+- 每端的关注配置目前各自保存在本地；没有跨端账号同步。
+
+插件构建时将共享核心打入 `dist/extension.js`，不依赖扩展安装目录外的 workspace 包。本轮没有打 VSIX 或发布 Marketplace。
+
+## 数据口径与迁移范围
+
+- `ndx` 保留原稳定键以兼容原接口，但显示明确为 **纳斯达克 100 期货**，不称为现货指数。
+- VIX 仅取现货。美债收益率不使用债券期货价格替代。
+- 情绪指标涨跌以“点”显示，普通行情涨跌以 `%` 显示；收益率本身也带 `%`。
+- 汇率和稳定币保留四位小数；USDT、USDC 使用各自的人民币市场价。
+- `ts` 为该条报价的源时间戳，部分文本源只有成功接收时间，`source` 会注明。客户端读缓存不会把时间刷新为现在。
+- 原项目来源：`src/services/indexMonitor.ts`、`src/components/IndexMonitorSection.tsx`、`scripts/trades-store/app.py` 的指数行情部分。原目录、精度、单位和过期原则复用；账户、IBKR 合约解析、交易计划、通知、桌面小组件和设备签名依赖未迁入。
+- 原 CPG 项目保持不变。本项目无已配置部署目标，当前只在本地开发和验证。

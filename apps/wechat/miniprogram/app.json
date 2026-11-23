@@ -1,0 +1,8 @@
+{
+  "pages": ["pages/indices/index", "pages/stocks/index"],
+  "window": {
+    "navigationBarTitleText": "指数监控", "navigationBarBackgroundColor": "#0b1118",
+    "navigationBarTextStyle": "white", "backgroundColor": "#0b1118", "backgroundTextStyle": "light"
+  },
+  "style": "v2", "sitemapLocation": "sitemap.json"
+}

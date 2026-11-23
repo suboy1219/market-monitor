@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="eyebrow">MARKET MONITOR</view><view class="title">个股监控</view>
+  <view class="subtitle">美股自选 · USD · 常规交易时段报价</view>
+  <view class="summary"><view class="selected">自选 {{count}} / 20</view><view class="muted">前台每 {{everySec}} 秒刷新</view></view>
+  <view class="settings"><view>添加个股</view><input value="{{input}}" bindinput="inputSymbol" bindconfirm="addStock" placeholder="输入美股代码，如 AAPL、BRK.B" maxlength="12" /><button class="button" bindtap="addStock">添加自选</button></view>
+  <view wx:if="{{demo && count}}" class="warning">演示模式 · 当前数值不是实际行情</view>
+  <view wx:if="{{error}}" class="warning">{{error}}。已有报价保留原时间。</view>
+  <view class="toolbar"><text>自选股票</text><text bindtap="refresh">{{loading ? '更新中…' : '刷新行情'}}</text></view>
+  <view wx:if="{{!count}}" class="card"><view class="name">还没有关注的美股</view><view class="detail">输入代码添加，或试用下面的代码。</view><view class="toolbar"><text data-symbol="AAPL" bindtap="addStock">AAPL</text><text data-symbol="MSFT" bindtap="addStock">MSFT</text><text data-symbol="NVDA" bindtap="addStock">NVDA</text></view></view>
+  <view wx:for="{{rows}}" wx:key="key" class="card {{item.stale ? 'stale' : ''}}">
+    <view class="stock-header"><view><view class="name">{{item.symbol}} · US · USD</view><view class="detail">{{item.name}}</view></view><text class="remove" data-symbol="{{item.symbol}}" bindtap="removeStock">移除</text></view>
+    <view class="values"><text class="price">{{item.priceText}}</text><view><view class="change {{item.tone}}">{{item.changeText}}</view><view class="muted">{{item.absoluteChangeText}} USD</view></view></view>
+    <view class="muted">{{item.ageText}}{{item.stale && item.source ? ' · 数据偏旧' : ''}}{{item.source ? ' · ' + item.source : ''}}</view>
+  </view>
+  <view class="footer">涨红跌绿 · 自选保存在本机 · 盘前盘后不混入常规报价</view>
+</view>
