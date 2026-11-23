@@ -2,17 +2,22 @@
   <view class="header"><view><text class="eyebrow">MARKET MONITOR</text><view class="title">指数监控</view></view><button class="button" bindtap="toggleSettings">设置</button></view>
   <view class="subtitle">全球市场，一屏关注</view>
   <view class="toolbar"><text>指数</text><text bindtap="openStocks">美股自选</text></view>
-  <view class="summary"><view class="selected">已关注 {{selected}} / 12</view><view class="muted">前台每 {{everySec}} 秒更新</view></view>
+  <view class="summary"><view class="selected">已关注 {{selected}} / {{total}}</view><view class="muted">前台每 {{everySec}} 秒更新</view></view>
+  <view class="toolbar"><text>监控标的</text><text bindtap="openIndexEditor">添加标的</text></view>
+  <view wx:if="{{editor}}" class="settings"><view>{{editingKey ? '编辑指数标的' : '添加指数标的'}}</view><view class="choices"><text wx:for="{{choices}}" wx:key="key" class="choice {{targetKey === item.key ? 'chosen' : ''}}" data-key="{{item.key}}" bindtap="chooseTarget">{{item.name}}</text></view><view wx:if="{{!choices.length}}" class="muted">支持的行情标的已全部添加。</view><input value="{{alias}}" bindinput="inputAlias" maxlength="40" placeholder="显示名称（可选，留空使用原名称）" /><view class="toolbar"><text bindtap="cancelEditor">取消</text><text bindtap="saveTarget">保存标的</text></view></view>
+  <view wx:if="{{manageError}}" class="warning">{{manageError}}</view>
   <view wx:if="{{settings}}" class="settings"><view>行情服务地址</view><input value="{{draft}}" bindinput="inputUrl" placeholder="https://行情服务域名" /><button class="button" bindtap="saveUrl">保存并连接</button></view>
   <view wx:if="{{demo}}" class="warning">演示模式 · 当前数值不是实际行情</view>
   <view wx:if="{{error}}" class="warning">{{error}}。已有报价保留原时间。</view>
   <view class="toolbar"><text bindtap="toggleFilter">{{onlySelected ? '显示全部' : '只看关注'}}</text><text bindtap="refresh">{{loading ? '更新中…' : '↻ 刷新'}}</text></view>
-  <view wx:for="{{rows}}" wx:key="key" data-key="{{item.key}}" bindtap="toggleIndex" class="card {{item.stale ? 'stale' : ''}}">
-    <view class="name"><text class="check">{{item.enabled ? '☑' : '☐'}}</text>{{item.name}}</view>
+  <view wx:for="{{rows}}" wx:key="key" class="card {{item.stale ? 'stale' : ''}}">
+    <view class="target-header"><view class="name target-title" data-key="{{item.key}}" bindtap="toggleIndex"><text class="check">{{item.enabled ? '☑' : '☐'}}</text>{{item.name}}</view><text class="target-action" data-key="{{item.key}}" bindtap="openIndexEditor">编辑</text><text class="target-action" data-key="{{item.key}}" bindtap="deleteTarget">删除</text></view>
+    <view wx:if="{{item.alias}}" class="detail">{{item.canonicalName}}</view>
     <view class="detail">{{item.description}}</view>
     <view class="values"><text class="price">{{item.priceText}}</text><text class="change {{item.tone}}">{{item.changeText}}</text></view>
     <view class="muted">{{item.ageText}}{{item.stale ? (item.source ? ' · 数据偏旧' : '') : ''}}{{item.source ? ' · ' + item.source : ''}}</view>
   </view>
-  <view wx:if="{{onlySelected ? !rows.length : false}}" class="muted">尚未关注指数，切换“显示全部”后点击卡片关注。</view>
-  <view class="footer">涨红跌绿 · 情绪变化以点计 · 点击卡片切换关注</view>
+  <view wx:if="{{onlySelected && total && !rows.length}}" class="muted">尚未关注指数，切换“显示全部”后点击名称关注。</view>
+  <view wx:if="{{!total}}" class="muted">监控列表为空，可从行情目录重新添加。</view>
+  <view class="footer">涨红跌绿 · 情绪变化以点计 · 点击名称切换关注</view>
 </view>

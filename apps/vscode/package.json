@@ -12,16 +12,27 @@
       { "command": "marketMonitor.select", "title": "Market Monitor: 选择关注指数" },
       { "command": "marketMonitor.configure", "title": "Market Monitor: 设置行情服务地址" },
       { "command": "marketMonitor.stocks.add", "title": "Market Monitor: 添加美股自选", "icon": "$(add)" },
-      { "command": "marketMonitor.stocks.remove", "title": "Market Monitor: 移除美股自选" },
-      { "command": "marketMonitor.stocks.refresh", "title": "Market Monitor: 刷新美股", "icon": "$(refresh)" }
+      { "command": "marketMonitor.stocks.remove", "title": "Market Monitor: 删除美股标的", "icon": "$(trash)" },
+      { "command": "marketMonitor.stocks.refresh", "title": "Market Monitor: 刷新美股", "icon": "$(refresh)" },
+      { "command": "marketMonitor.stocks.edit", "title": "Market Monitor: 编辑美股标的", "icon": "$(edit)" },
+      { "command": "marketMonitor.indices.add", "title": "Market Monitor: 添加指数标的", "icon": "$(add)" },
+      { "command": "marketMonitor.indices.edit", "title": "Market Monitor: 编辑指数标的", "icon": "$(edit)" },
+      { "command": "marketMonitor.indices.remove", "title": "Market Monitor: 删除指数标的", "icon": "$(trash)" }
     ],
     "views": { "explorer": [{ "id": "marketMonitor.indices", "name": "指数监控" }, { "id": "marketMonitor.stocks", "name": "美股自选" }] },
     "menus": { "view/title": [
       { "command": "marketMonitor.refresh", "when": "view == marketMonitor.indices", "group": "navigation" },
       { "command": "marketMonitor.select", "when": "view == marketMonitor.indices", "group": "navigation" },
+      { "command": "marketMonitor.indices.add", "when": "view == marketMonitor.indices", "group": "navigation" },
       { "command": "marketMonitor.stocks.add", "when": "view == marketMonitor.stocks", "group": "navigation" },
       { "command": "marketMonitor.stocks.refresh", "when": "view == marketMonitor.stocks", "group": "navigation" },
-      { "command": "marketMonitor.stocks.remove", "when": "view == marketMonitor.stocks" }
+      { "command": "marketMonitor.stocks.remove", "when": "view == marketMonitor.stocks" },
+      { "command": "marketMonitor.stocks.edit", "when": "view == marketMonitor.stocks" }
+    ], "view/item/context": [
+      { "command": "marketMonitor.indices.edit", "when": "viewItem == indexTarget", "group": "inline" },
+      { "command": "marketMonitor.indices.remove", "when": "viewItem == indexTarget", "group": "inline" },
+      { "command": "marketMonitor.stocks.edit", "when": "viewItem == stockTarget", "group": "inline" },
+      { "command": "marketMonitor.stocks.remove", "when": "viewItem == stockTarget", "group": "inline" }
     ] },
     "configuration": {
       "title": "Market Monitor",

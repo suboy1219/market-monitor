@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { buildRows, fetchIndexSnapshot, INDEX_CATALOG, mergeQuotes, normalizeEnabled, parseSnapshot, QuoteMap, validateApiUrl } from '@market-monitor/core';
+import { buildManagedIndexRows, fetchIndexSnapshot, IndexWatchItem, mergeQuotes, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap, saveIndexTarget, validateApiUrl } from '@market-monitor/core';
 import StockMonitor from './src/StockMonitor';
+import IndexEditor from './src/IndexEditor';
 
 const PREFS = 'market-monitor:preferences:v1', CACHE = 'market-monitor:snapshot:v1';
 const DEFAULT_URL = Platform.OS === 'web'
@@ -19,9 +20,12 @@ async function transport(url: string, controller: AbortController): Promise<unkn
   } finally { clearTimeout(timer); }
 }
 function Monitor() {
+  const scroll = useRef<ScrollView>(null);
   const [tab, setTab] = useState<'indices' | 'stocks'>('indices');
   const [url, setUrl] = useState(DEFAULT_URL), [draft, setDraft] = useState(DEFAULT_URL);
   const [enabled, setEnabled] = useState<string[]>(normalizeEnabled(null));
+  const [watchlist, setWatchlist] = useState<IndexWatchItem[]>(() => normalizeIndexWatchlist(undefined));
+  const [editor, setEditor] = useState<{ originalKey: string | null } | null>(null), [manageError, setManageError] = useState('');
   const [quotes, setQuotes] = useState<QuoteMap>({}), [everySec, setEverySec] = useState(60);
   const [demo, setDemo] = useState(false), [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
@@ -44,7 +48,7 @@ function Monitor() {
         const saved = await AsyncStorage.multiGet([PREFS, CACHE]);
         const prefs = JSON.parse(saved[0][1] || 'null');
         if (!alive) return;
-        if (prefs) { const base = validateApiUrl(prefs.url); setUrl(base); setDraft(base); setEnabled(normalizeEnabled(prefs.enabled)); }
+        if (prefs) { const base = validateApiUrl(prefs.url); const list = normalizeIndexWatchlist(prefs.watchlist); setWatchlist(list); setUrl(base); setDraft(base); setEnabled(normalizeEnabled(prefs.enabled).filter(key => list.some(item => item.key === key))); }
         const stored = saved[1][1] ? JSON.parse(saved[1][1]) : null;
         const cache = stored?.url === (prefs?.url || DEFAULT_URL) ? parseSnapshot(stored.snapshot) : null;
         if (cache && alive) { quotesRef.current = mergeQuotes({}, cache.quotes); setQuotes(quotesRef.current); setEverySec(cache.everySec); setDemo(cache.demo); demoRef.current = cache.demo; }
@@ -54,8 +58,8 @@ function Monitor() {
     return () => { alive = false; };
   }, []);
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify({ url, enabled })).catch(() => setError('设置保存失败，请重试。'));
-  }, [ready, url, enabled]);
+    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify({ url, enabled, watchlist })).catch(() => setManageError('设置保存失败，请重试。'));
+  }, [ready, url, enabled, watchlist]);
   const refresh = useCallback(async () => {
     if (!ready || !mounted.current) return;
     if (inflight.current) { pendingRefresh.current = true; return; }
@@ -88,7 +92,20 @@ function Monitor() {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
     return () => { clearInterval(poll); clearInterval(age); sub.remove(); sequence.current++; request.current?.abort(); };
   }, [refresh, everySec]);
-  const rows = buildRows(quotes, enabled, everySec, now).filter(row => !onlySelected || row.enabled);
+  const rows = buildManagedIndexRows(quotes, enabled, watchlist, everySec, now).filter(row => !onlySelected || row.enabled);
+  const saveTarget = (key: string, alias: string) => {
+    if (!editor) return;
+    try {
+      const original = editor.originalKey;
+      setWatchlist(saveIndexTarget(watchlist, original, key, alias));
+      setEnabled(previous => original === null ? [...previous, key] : previous.map(value => value === original ? key : value));
+      setEditor(null); setManageError('');
+    } catch (e) { setManageError(e instanceof Error ? e.message : '标的保存失败'); }
+  };
+  const deleteTarget = (key: string) => {
+    setWatchlist(previous => previous.filter(item => item.key !== key)); setEnabled(previous => previous.filter(value => value !== key));
+    setEditor(null); setManageError('');
+  };
   const toggle = (key: string) => setEnabled(previous => previous.includes(key) ? previous.filter(x => x !== key) : [...previous, key]);
   const saveUrl = () => {
     try {
@@ -100,24 +117,29 @@ function Monitor() {
   };
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={c.bg} />
-    <ScrollView contentContainerStyle={s.body} refreshControl={tab === 'indices' ? <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.brand} /> : undefined}>
+    <ScrollView ref={scroll} contentContainerStyle={s.body} refreshControl={tab === 'indices' ? <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.brand} /> : undefined}>
       <View style={s.header}><View><Text style={s.eyebrow}>MARKET MONITOR</Text><Text style={s.title}>{tab === 'indices' ? '指数监控' : '个股监控'}</Text></View><Pressable accessibilityRole="button" onPress={() => setSettings(!settings)} style={s.button}><Text style={s.buttonText}>设置</Text></Pressable></View>
       <Text style={s.subtitle}>全球市场，一屏关注</Text>
       <View style={s.tabs}>{(['indices', 'stocks'] as const).map(value => <Pressable key={value} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} onPress={() => setTab(value)} style={[s.tab, tab === value && s.activeTab]}><Text style={s.tabText}>{value === 'indices' ? '指数' : '个股'}</Text></Pressable>)}</View>
       {settings && <View style={s.settings}><Text style={s.name}>行情服务地址</Text><TextInput accessibilityLabel="行情服务地址" style={s.input} value={draft} onChangeText={setDraft} autoCapitalize="none" autoCorrect={false} keyboardType="url" /><Text style={s.muted}>{Platform.OS === 'web' ? '浏览器默认连接当前预览服务；其他地址需要允许浏览器跨域访问。' : '模拟器使用 10.0.2.2；真机填写电脑局域网地址。'}</Text><Pressable onPress={saveUrl} style={s.button}><Text style={s.buttonText}>保存并连接</Text></Pressable></View>}
-      {tab === 'stocks' ? <StockMonitor url={url} /> : <>
-      <View style={s.summary}><Text style={s.summaryText}>已关注 {enabled.length} / {INDEX_CATALOG.length}</Text><Text style={s.muted}>前台每 {everySec} 秒更新</Text></View>
+      {tab === 'stocks' ? <StockMonitor url={url} onEditStart={() => scroll.current?.scrollTo({ y: 0, animated: true })} /> : <>
+      <View style={s.summary}><Text style={s.summaryText}>已关注 {enabled.length} / {watchlist.length}</Text><Text style={s.muted}>前台每 {everySec} 秒更新</Text></View>
+      <View style={s.toolbar}><Text style={s.name}>监控标的</Text><Pressable accessibilityRole="button" disabled={!ready} onPress={() => { setEditor({ originalKey: null }); setManageError(''); }}><Text style={s.buttonText}>添加标的</Text></Pressable></View>
+      {editor && <IndexEditor key={editor.originalKey || 'add'} list={watchlist} originalKey={editor.originalKey} onSave={saveTarget} onCancel={() => { setEditor(null); setManageError(''); }} />}
+      {!!manageError && <Text accessibilityRole="alert" style={s.warning}>{manageError}</Text>}
       {demo && <Text style={s.warning}>演示模式 · 当前数值不是实际行情</Text>}
       {!!error && <Text accessibilityRole="alert" style={s.warning}>{error}。已有报价保留原时间。</Text>}
       <View style={s.toolbar}><Pressable onPress={() => setOnlySelected(!onlySelected)}><Text style={s.buttonText}>{onlySelected ? '显示全部' : '只看关注'}</Text></Pressable><Pressable onPress={refresh} disabled={loading}><Text style={s.buttonText}>{loading ? '更新中…' : '↻ 刷新'}</Text></Pressable></View>
       {!ready && <ActivityIndicator color={c.brand} />}
-      {rows.map(row => <Pressable key={row.key} accessibilityRole="checkbox" accessibilityState={{ checked: row.enabled }} accessibilityLabel={`${row.name} ${row.priceText} ${row.changeText}`} onPress={() => toggle(row.key)} style={[s.card, row.stale && s.stale]}>
-        <View style={s.row}><Text style={s.check}>{row.enabled ? '☑' : '☐'}</Text><View style={s.flex}><Text style={s.name}>{row.name}</Text><Text style={s.detail}>{row.description}</Text></View></View>
+      {rows.map(row => <View key={row.key} style={[s.card, row.stale && s.stale]}>
+        <View style={s.row}><Pressable accessibilityRole="checkbox" accessibilityState={{ checked: row.enabled }} accessibilityLabel={`${row.name} ${row.priceText} ${row.changeText}`} onPress={() => toggle(row.key)} style={[s.row, s.flex]}><Text style={s.check}>{row.enabled ? '☑' : '☐'}</Text><View style={s.flex}><Text style={s.name}>{row.name}</Text>{!!row.alias && <Text style={s.detail}>{row.canonicalName}</Text>}</View></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`编辑 ${row.name}`} onPress={() => { setEditor({ originalKey: row.key }); setManageError(''); scroll.current?.scrollTo({ y: 0, animated: true }); }}><Text style={s.buttonText}>编辑</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.name}`} onPress={() => deleteTarget(row.key)}><Text style={s.buttonText}>删除</Text></Pressable></View>
+        <Text style={s.detail}>{row.description}</Text>
         <View style={[s.values, row.stale && { opacity: 0.5 }]}><Text style={s.price}>{row.priceText}</Text><Text style={[s.change, row.tone === 'up' && { color: c.up }, row.tone === 'down' && { color: c.down }]}>{row.changeText}</Text></View>
         <Text style={s.muted}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}{row.source ? ` · ${row.source}` : ''}</Text>
-      </Pressable>)}
-      {onlySelected && !rows.length && <Text style={s.muted}>尚未关注指数，切换“显示全部”后点击卡片关注。</Text>}
-      <Text style={s.footer}>涨红跌绿 · 情绪变化以点计 · 点击卡片切换关注</Text>
+      </View>)}
+      {!watchlist.length && <Text style={s.muted}>监控列表为空，点击“添加标的”从行情目录重新添加。</Text>}
+      {onlySelected && !rows.length && !!watchlist.length && <Text style={s.muted}>尚未关注指数，切换“显示全部”后点击名称关注。</Text>}
+      <Text style={s.footer}>涨红跌绿 · 情绪变化以点计 · 点击名称切换关注</Text>
       </>}
     </ScrollView>
   </SafeAreaView>;

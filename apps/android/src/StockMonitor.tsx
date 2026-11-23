@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addStock, buildStockRows, fetchStockSnapshot, MAX_STOCKS, mergeStockQuotes, normalizeStockWatchlist, parseStockSnapshot, STOCK_EXAMPLES, StockQuoteMap } from '@market-monitor/core';
+import { buildStockRows, fetchStockSnapshot, MAX_STOCKS, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, STOCK_EXAMPLES, StockAliases, StockQuoteMap } from '@market-monitor/core';
 
 const PREFS = 'market-monitor:stocks:watchlist:v1', CACHE = 'market-monitor:stocks:snapshot:v1';
+const ALIASES = 'market-monitor:stocks:aliases:v1';
 const c = { panel: '#121d28', line: '#233446', text: '#ecf3f9', muted: '#91a4b7', brand: '#76e0ca' };
 
-export default function StockMonitor({ url }: { url: string }) {
+export default function StockMonitor({ url, onEditStart }: { url: string; onEditStart?: () => void }) {
   const [symbols, setSymbols] = useState<string[]>([]), [input, setInput] = useState('');
+  const [aliases, setAliases] = useState<StockAliases>({}), [alias, setAlias] = useState(''), [editing, setEditing] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<StockQuoteMap>({}), [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false), [everySec, setEverySec] = useState(60);
   const [demo, setDemo] = useState(false), [error, setError] = useState(''), [inputError, setInputError] = useState('');
@@ -18,11 +20,12 @@ export default function StockMonitor({ url }: { url: string }) {
     let alive = true;
     (async () => {
       try {
-        const saved = await AsyncStorage.multiGet([PREFS, CACHE]);
+        const saved = await AsyncStorage.multiGet([PREFS, CACHE, ALIASES]);
         const watchlist = normalizeStockWatchlist(JSON.parse(saved[0][1] || '[]'));
         const cached = JSON.parse(saved[1][1] || 'null');
         if (!alive) return;
         setSymbols(watchlist);
+        setAliases(normalizeStockAliases(JSON.parse(saved[2][1] || '{}'), watchlist));
         if (cached?.url === url) {
           const snapshot = parseStockSnapshot(cached.snapshot, watchlist);
           quotesRef.current = mergeStockQuotes({}, snapshot.quotes, watchlist);
@@ -34,8 +37,8 @@ export default function StockMonitor({ url }: { url: string }) {
     return () => { alive = false; };
   }, []);
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify(symbols)).catch(() => setInputError('自选保存失败，请重试。'));
-  }, [ready, symbols]);
+    if (ready) AsyncStorage.multiSet([[PREFS, JSON.stringify(symbols)], [ALIASES, JSON.stringify(aliases)]]).catch(() => setInputError('自选保存失败，请重试。'));
+  }, [ready, symbols, aliases]);
   const refresh = useCallback(async () => {
     if (!ready || !symbols.length || request.current) return;
     const seq = generation.current, controller = new AbortController();
@@ -72,16 +75,28 @@ export default function StockMonitor({ url }: { url: string }) {
     return () => { generation.current++; request.current?.abort(); request.current = null; clearInterval(poll); clearInterval(age); sub.remove(); };
   }, [refresh, everySec]);
   const add = (value = input) => {
-    try { setSymbols(addStock(symbols, value)); setInput(''); setInputError(''); setError(''); }
+    try {
+      const next = saveStockTarget(symbols, aliases, editing, value, alias);
+      generation.current++; request.current?.abort(); request.current = null;
+      quotesRef.current = mergeStockQuotes(quotesRef.current, [], next.symbols); setQuotes(quotesRef.current);
+      setSymbols(next.symbols); setAliases(next.aliases); setInput(''); setAlias(''); setEditing(null); setInputError(''); setError('');
+    }
     catch (e) { setInputError(e instanceof Error ? e.message : '添加失败'); }
   };
-  const remove = (symbol: string) => { setSymbols(previous => previous.filter(value => value !== symbol)); setError(''); setInputError(''); };
-  const rows = buildStockRows(quotes, symbols, everySec, now);
+  const cancel = () => { setEditing(null); setInput(''); setAlias(''); setInputError(''); };
+  const remove = (symbol: string) => {
+    const next = symbols.filter(value => value !== symbol);
+    generation.current++; request.current?.abort(); request.current = null;
+    quotesRef.current = mergeStockQuotes(quotesRef.current, [], next); setQuotes(quotesRef.current);
+    setSymbols(next); setAliases(normalizeStockAliases(aliases, next)); setError(''); if (editing === symbol) cancel();
+  };
+  const rows = buildStockRows(quotes, symbols, everySec, now, aliases);
   return <View>
     <View style={s.summary}><Text style={s.summaryTitle}>美股自选 · {symbols.length} / {MAX_STOCKS}</Text><Text style={s.meta}>美元计价 · 常规交易时段报价 · 每 {everySec} 秒刷新</Text></View>
     <View style={s.addPanel}>
-      <Text style={s.label}>添加个股</Text>
-      <View style={s.inputRow}><TextInput accessibilityLabel="美股代码" placeholder="输入代码，如 AAPL、BRK.B" placeholderTextColor={c.muted} style={s.input} value={input} onChangeText={value => { setInput(value); setInputError(''); }} autoCapitalize="characters" autoCorrect={false} maxLength={12} onSubmitEditing={() => add()} returnKeyType="done" /><Pressable accessibilityRole="button" accessibilityLabel="添加美股" disabled={!ready} onPress={() => add()} style={s.button}><Text style={s.buttonText}>添加</Text></Pressable></View>
+      <Text style={s.label}>{editing ? `编辑 ${editing}` : '添加个股'}</Text>
+      <View style={s.inputRow}><TextInput accessibilityLabel="美股代码" placeholder="输入代码，如 AAPL、BRK.B" placeholderTextColor={c.muted} style={s.input} value={input} onChangeText={value => { setInput(value); setInputError(''); }} autoCapitalize="characters" autoCorrect={false} maxLength={12} onSubmitEditing={() => add()} returnKeyType="done" /><Pressable accessibilityRole="button" accessibilityLabel={editing ? '保存美股' : '添加美股'} disabled={!ready} onPress={() => add()} style={s.button}><Text style={s.buttonText}>{editing ? '保存' : '添加'}</Text></Pressable>{!!editing && <Pressable accessibilityRole="button" onPress={cancel} style={s.button}><Text style={s.buttonText}>取消</Text></Pressable>}</View>
+      <TextInput accessibilityLabel="个股显示名称" placeholder="显示名称（可选，留空使用原名称）" placeholderTextColor={c.muted} style={s.input} value={alias} onChangeText={setAlias} maxLength={40} />
       {!!inputError && <Text accessibilityRole="alert" style={s.warning}>{inputError}</Text>}
       {!symbols.length && <View style={s.examples}><Text style={s.meta}>试用代码</Text>{STOCK_EXAMPLES.map(symbol => <Pressable key={symbol} accessibilityRole="button" disabled={!ready} onPress={() => add(symbol)} style={s.example}><Text style={s.buttonText}>{symbol}</Text></Pressable>)}</View>}
     </View>
@@ -90,7 +105,7 @@ export default function StockMonitor({ url }: { url: string }) {
     <View style={s.toolbar}><Text style={s.meta}>自选股票</Text><Pressable accessibilityRole="button" disabled={loading || !symbols.length} onPress={() => void refresh()}><Text style={[s.buttonText, (!symbols.length || loading) && s.disabled]}>{loading ? '更新中…' : '刷新行情'}</Text></Pressable></View>
     {ready && !rows.length && <View style={s.empty}><Text style={s.label}>还没有关注的美股</Text><Text style={s.emptyText}>输入股票代码添加自选，报价、涨跌和数据时间会显示在这里。</Text></View>}
     {rows.map(row => <View key={row.key} style={[s.card, row.stale && s.stale]}>
-      <View style={s.cardHeader}><View style={s.flex}><Text style={s.symbol}>{row.symbol}<Text style={s.market}>  US · USD</Text></Text><Text style={s.company}>{row.name}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`移除 ${row.symbol}`} onPress={() => remove(row.symbol)} style={s.remove}><Text style={s.meta}>移除</Text></Pressable></View>
+      <View style={s.cardHeader}><View style={s.flex}><Text style={s.symbol}>{row.symbol}<Text style={s.market}>  US · USD</Text></Text><Text style={s.company}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`编辑 ${row.symbol}`} onPress={() => { setEditing(row.symbol); setInput(row.symbol); setAlias(aliases[row.symbol] || ''); setInputError(''); onEditStart?.(); }} style={s.remove}><Text style={s.buttonText}>编辑</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} onPress={() => remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
       <View style={[s.values, row.stale && s.disabled]}><Text style={s.price}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={s.meta}>{row.absoluteChangeText} USD</Text></View></View>
       <Text style={s.meta}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}{row.source ? ` · ${row.source}` : ''}</Text>
     </View>)}

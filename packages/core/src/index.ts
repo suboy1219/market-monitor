@@ -120,3 +120,4 @@ export async function fetchIndexSnapshot(baseUrl: string, transport: JsonTranspo
 }
 
 export * from './stocks';
+export * from './watchlists';

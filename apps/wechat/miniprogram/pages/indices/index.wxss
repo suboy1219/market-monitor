@@ -22,3 +22,9 @@
 input { border: 1px solid #233446; padding: 20rpx; margin: 22rpx 0; border-radius: 14rpx; }
 .warning { color: #f5c276; font-size: 24rpx; line-height: 38rpx; margin-top: 24rpx; }
 .footer { color: #91a4b7; font-size: 21rpx; text-align: center; padding-top: 20rpx; }
+.target-header { display: flex; align-items: center; gap: 20rpx; }
+.target-title { flex: 1; }
+.target-action { color: #76e0ca; font-size: 26rpx; padding: 12rpx 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 24rpx; }
+.choice { padding: 16rpx; border: 1px solid #233446; border-radius: 14rpx; color: #76e0ca; }
+.chosen { border-color: #76e0ca; background: #233446; }

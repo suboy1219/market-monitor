@@ -63,11 +63,11 @@ export function mergeStockQuotes(previous: StockQuoteMap, quotes: readonly Stock
   }
   return result;
 }
-export function buildStockRows(quotes: StockQuoteMap, symbols: readonly string[], everySec = 60, now = Date.now()) {
+export function buildStockRows(quotes: StockQuoteMap, symbols: readonly string[], everySec = 60, now = Date.now(), aliases: Record<string, string> = {}) {
   const format = { decimals: 2, changeUnit: 'percent' as const, valueUnit: 'USD' };
   return normalizeStockWatchlist(symbols).map(symbol => {
     const key = `US:${symbol}`, quote = quotes[key];
-    return { key, symbol, name: quote?.name || symbol, currency: 'USD', priceText: formatPrice(quote?.last, format),
+    return { key, symbol, name: aliases[symbol] || quote?.name || symbol, canonicalName: quote?.name || symbol, currency: 'USD', priceText: formatPrice(quote?.last, format),
       changeText: formatChange(quote?.changePct, format), absoluteChangeText: quote?.change == null ? '—' : `${quote.change >= 0 ? '+' : ''}${quote.change.toFixed(2)}`,
       ageText: formatAge(quote?.ts, now), stale: isStale(quote, now, everySec), source: quote?.source || '',
       tone: quote?.changePct == null || quote.changePct === 0 ? 'flat' : quote.changePct > 0 ? 'up' : 'down' };

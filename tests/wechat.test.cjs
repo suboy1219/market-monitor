@@ -5,13 +5,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 
-function pageHarness(section = 'indices') {
+function pageHarness(section = 'indices', storage = new Map()) {
   const file = path.resolve(__dirname, `../apps/wechat/miniprogram/pages/${section}/index.js`);
-  const storage = new Map(); let definition;
+  let definition;
   const payload = { ok: true, everySec: 60, demo: true, quotes: section === 'indices' ? [{ key: 'vix', last: 18.5, pct: 2, ts: Date.now(), source: 'demo' }]
     : [{ key: 'US:AAPL', symbol: 'AAPL', market: 'US', currency: 'USD', name: 'Apple', last: 200, changePct: 1, ts: Date.now(), source: 'demo' }] };
   const wx = {
     getStorageSync: key => storage.get(key), setStorageSync: (key, value) => storage.set(key, value), removeStorageSync: key => storage.delete(key),
+    pageScrollTo() {},
     stopPullDownRefresh() {}, request(options) {
       queueMicrotask(() => options.success({ statusCode: 200, data: payload }));
       return { abort() {} };
@@ -29,6 +30,43 @@ test('mini program executes shared contract, refreshes, remembers selection, sto
   page.toggleIndex({ currentTarget: { dataset: { key: 'vix' } } });
   assert.equal(page.data.selected, 11); assert.equal(storage.size, 2);
   page.onHide(); assert.equal(page.visible, false);
+});
+
+test('mini program index management edits names, replaces instruments, deletes all and re-adds from the catalog', () => {
+  const { page, storage } = pageHarness(); page.onLoad();
+  page.openIndexEditor({ currentTarget: { dataset: { key: 'vix' } } });
+  page.inputAlias({ detail: { value: '我的恐慌' } }); page.saveTarget();
+  assert.equal(page.data.rows[0].name, '我的恐慌'); assert.equal(page.data.rows[0].canonicalName, '恐慌指数 VIX');
+  page.deleteTarget({ currentTarget: { dataset: { key: 'gold' } } });
+  page.openIndexEditor({ currentTarget: { dataset: { key: 'vix' } } });
+  page.chooseTarget({ currentTarget: { dataset: { key: 'gold' } } });
+  page.inputAlias({ detail: { value: '我的黄金' } }); page.saveTarget();
+  assert.equal(page.data.rows[0].key, 'gold'); assert.equal(page.data.rows[0].valueUnit, 'USD'); assert.equal(page.data.rows[0].priceText, '—');
+  for (const item of [...page.watchlist]) page.deleteTarget({ currentTarget: { dataset: { key: item.key } } });
+  const restored = pageHarness('indices', storage).page; restored.onLoad();
+  assert.equal(restored.data.rows.length, 0); assert.equal(restored.data.total, 0);
+  restored.openIndexEditor({ currentTarget: { dataset: {} } });
+  restored.chooseTarget({ currentTarget: { dataset: { key: 'ndx' } } }); restored.saveTarget();
+  assert.equal(restored.data.rows[0].kind, 'future'); assert.equal(restored.data.selected, 1);
+});
+
+test('mini program stock edits persist aliases and ignore a late response for the previous symbol', async () => {
+  const { page, storage } = pageHarness('stocks'); page.onLoad(); page.visible = true;
+  page.inputSymbol({ detail: { value: 'AAPL' } }); page.addStock({ currentTarget: { dataset: {} } });
+  page.editStock({ currentTarget: { dataset: { symbol: 'AAPL' } } });
+  page.inputSymbol({ detail: { value: 'MSFT' } }); page.inputAlias({ detail: { value: '微软' } });
+  page.addStock({ currentTarget: { dataset: {} } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.rows.length, 1); assert.equal(page.data.rows[0].symbol, 'MSFT');
+  assert.equal(page.data.rows[0].name, '微软'); assert.equal(page.data.rows[0].priceText, '—'); assert.equal(page.quotes['US:AAPL'], undefined);
+  const restored = pageHarness('stocks', storage).page; restored.onLoad();
+  assert.equal(restored.data.rows[0].name, '微软');
+  restored.editStock({ currentTarget: { dataset: { symbol: 'MSFT' } } });
+  restored.inputSymbol({ detail: { value: 'NVDA' } }); restored.cancelEdit();
+  assert.equal(restored.symbols[0], 'MSFT');
+  restored.removeStock({ currentTarget: { dataset: { symbol: 'MSFT' } } });
+  assert.equal(Object.keys(storage.get('market-monitor:stocks:aliases:v1')).length, 0);
+  page.onHide();
 });
 
 test('mini program US watchlist adds, deduplicates, persists, removes and preserves empty selection', async () => {

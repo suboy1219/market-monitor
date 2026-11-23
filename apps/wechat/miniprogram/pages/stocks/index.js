@@ -1,13 +1,15 @@
 const core = require('../../shared/index.js');
 const PREFS = 'market-monitor:stocks:watchlist:v1', CACHE = 'market-monitor:stocks:snapshot:v1';
+const ALIASES = 'market-monitor:stocks:aliases:v1';
 Page({
-  data: { rows: [], count: 0, input: '', error: '', demo: false, loading: false, everySec: 60 },
+  data: { rows: [], count: 0, input: '', alias: '', editing: null, error: '', demo: false, loading: false, everySec: 60 },
   onLoad() {
-    this.quotes = {}; this.symbols = []; this.generation = 0; this.visible = false;
+    this.quotes = {}; this.symbols = []; this.aliases = {}; this.generation = 0; this.visible = false;
     try {
       const prefs = wx.getStorageSync('market-monitor:preferences:v1');
       this.url = core.validateApiUrl((prefs && prefs.url) || 'http://127.0.0.1:8787');
       this.symbols = core.normalizeStockWatchlist(wx.getStorageSync(PREFS));
+      this.aliases = core.normalizeStockAliases(wx.getStorageSync(ALIASES), this.symbols);
       const saved = wx.getStorageSync(CACHE);
       if (saved && saved.url === this.url) {
         const snapshot = core.parseStockSnapshot(saved.snapshot, this.symbols);
@@ -22,17 +24,28 @@ Page({
   onPullDownRefresh() { this.refresh().finally(() => wx.stopPullDownRefresh()); },
   startTimer() { clearInterval(this.timer); this.timer = setInterval(() => { this.renderRows(); this.refresh(); }, this.data.everySec * 1000); },
   stop() { this.visible = false; this.generation++; clearInterval(this.timer); if (this.request) this.request.abort(); this.request = null; },
-  renderRows() { this.setData({ rows: core.buildStockRows(this.quotes, this.symbols, this.data.everySec), count: this.symbols.length }); },
+  renderRows() { this.setData({ rows: core.buildStockRows(this.quotes, this.symbols, this.data.everySec, Date.now(), this.aliases), count: this.symbols.length }); },
   inputSymbol(event) { this.setData({ input: event.detail.value }); },
+  inputAlias(event) { this.setData({ alias: event.detail.value }); },
+  editStock(event) {
+    const symbol = event.currentTarget.dataset.symbol;
+    this.setData({ editing: symbol, input: symbol, alias: this.aliases[symbol] || '', error: '' });
+    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+  },
+  cancelEdit() { this.setData({ editing: null, input: '', alias: '', error: '' }); },
   changeWatchlist(symbols) {
     this.generation++; if (this.request) this.request.abort(); this.request = null;
     this.symbols = symbols; this.quotes = core.mergeStockQuotes(this.quotes, [], symbols);
-    try { wx.setStorageSync(PREFS, symbols); this.setData({ input: '', error: '', loading: false }); }
+    this.aliases = core.normalizeStockAliases(this.aliases, symbols);
+    try { wx.setStorageSync(PREFS, symbols); wx.setStorageSync(ALIASES, this.aliases); this.setData({ input: '', alias: '', editing: null, error: '', loading: false }); }
     catch (_) { this.setData({ error: '自选保存失败' }); }
     this.renderRows(); this.refresh();
   },
   addStock(event) {
-    try { this.changeWatchlist(core.addStock(this.symbols, (event.currentTarget && event.currentTarget.dataset.symbol) || this.data.input)); }
+    try {
+      const next = core.saveStockTarget(this.symbols, this.aliases, this.data.editing, (event.currentTarget && event.currentTarget.dataset.symbol) || this.data.input, this.data.alias);
+      this.aliases = next.aliases; this.changeWatchlist(next.symbols);
+    }
     catch (error) { this.setData({ error: error.message }); }
   },
   removeStock(event) { this.changeWatchlist(this.symbols.filter(symbol => symbol !== event.currentTarget.dataset.symbol)); },

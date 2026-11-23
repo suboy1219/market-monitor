@@ -8,6 +8,7 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   const commands = new Map(), state = new Map(), bars = [], subscriptions = [], trees = new Map();
   let provider, cleared = false;
   const configCallbacks = [];
+  const picks = [], inputs = [];
   const configuration = { apiUrl: 'http://127.0.0.1:8787', statusBarItems: 3 };
   const vscode = {
     EventEmitter: class { event = () => {}; fire() {} dispose() {} },
@@ -16,8 +17,14 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
     window: {
       registerTreeDataProvider(id, value) { provider = value; trees.set(id, value); return { dispose() {} }; },
       createStatusBarItem() { const item = { show() {}, dispose() { this.disposed = true; } }; bars.push(item); return item; },
-      async showQuickPick(items) { return items.filter(row => row.key === 'vix' || row.symbol === 'AAPL'); },
-      async showInputBox() { return 'aapl'; },
+      async showQuickPick(items, options) {
+        if (picks.length) {
+          const selection = picks.shift();
+          return options.canPickMany ? items.filter(row => selection.includes(row.key || row.symbol)) : items.find(row => (row.key || row.symbol) === selection);
+        }
+        return options.canPickMany ? items.filter(row => row.key === 'vix' || row.symbol === 'AAPL') : items.find(row => row.key === 'vix' || row.symbol === 'AAPL');
+      },
+      async showInputBox() { return inputs.length ? inputs.shift() : 'aapl'; },
     },
     commands: { registerCommand(id, callback) { commands.set(id, callback); return { dispose() {} }; } },
     workspace: {
@@ -29,7 +36,7 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   const context = {
     module: { exports: {} }, exports: {}, require(name) { assert.equal(name, 'vscode'); return vscode; },
     fetch: async url => { lastRequest = url; return { ok: true, json: async () => ({ ok: true, demo: true, quotes: url.includes('/v1/stocks?')
-      ? [{ key: 'US:AAPL', symbol: 'AAPL', name: 'Apple', market: 'US', currency: 'USD', last: 200, changePct: 1, ts: Date.now(), source: 'fixture' }]
+      ? [{ key: url.includes('MSFT') ? 'US:MSFT' : 'US:AAPL', symbol: url.includes('MSFT') ? 'MSFT' : 'AAPL', name: url.includes('MSFT') ? 'Microsoft' : 'Apple', market: 'US', currency: 'USD', last: url.includes('MSFT') ? 300 : 200, changePct: 1, ts: Date.now(), source: 'fixture' }]
       : [{ key: 'vix', last: 18.5, pct: 1, ts: Date.now(), source: 'fixture' }] }) }; },
     AbortController, setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => { cleared = true; },
   };
@@ -54,9 +61,27 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   assert.equal(lastRequest, 'http://localhost:8788/v1/stocks?symbols=AAPL');
   assert.match(trees.get('marketMonitor.stocks').getChildren()[1].label, /AAPL  200.00 USD/);
   assert.equal(state.get('stocks.snapshot').snapshot.quotes[0].currency, 'USD');
+  inputs.push('MSFT', '微软');
+  await commands.get('marketMonitor.stocks.edit')({ id: 'AAPL' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.get('stocks.watchlist')[0], 'MSFT'); assert.equal(state.get('stocks.aliases').MSFT, '微软');
+  assert.match(trees.get('marketMonitor.stocks').getChildren()[1].label, /MSFT  300.00 USD/);
+  assert.equal(state.get('stocks.snapshot').snapshot.quotes.length, 1);
+  assert.equal(state.get('stocks.snapshot').snapshot.quotes[0].symbol, 'MSFT');
+  picks.push(['MSFT']);
   await commands.get('marketMonitor.stocks.remove')();
   assert.equal(state.get('stocks.watchlist').length, 0);
   assert.equal(trees.get('marketMonitor.stocks').getChildren()[0].label, '添加美股自选');
+  await commands.get('marketMonitor.indices.remove')({ id: 'gold' });
+  picks.push('gold'); inputs.push('我的黄金');
+  await commands.get('marketMonitor.indices.edit')({ id: 'vix' });
+  const gold = provider.rows.find(row => row.key === 'gold');
+  assert.equal(gold.name, '我的黄金'); assert.equal(gold.valueUnit, 'USD'); assert.equal(gold.priceText, '—');
+  assert.equal(state.get('enabled')[0], 'gold'); assert.equal(provider.rows.some(row => row.key === 'vix'), false);
+  await commands.get('marketMonitor.indices.remove')({ id: 'gold' });
+  picks.push('vix'); inputs.push(''); await commands.get('marketMonitor.indices.add')();
+  assert.equal(provider.rows.find(row => row.key === 'vix').priceText, '18.50');
+  assert.equal(state.get('indices.watchlist').find(row => row.key === 'vix').alias, '');
   for (const subscription of subscriptions) subscription.dispose();
   assert.equal(cleared, true);
   assert.equal(bars.every(item => item.disposed), true);

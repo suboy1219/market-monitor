@@ -3,13 +3,15 @@ const PREFS = 'market-monitor:preferences:v1';
 const CACHE = 'market-monitor:snapshot:v1';
 
 Page({
-  data: { rows: [], selected: 0, everySec: 60, loading: false, error: '', demo: false, onlySelected: false, settings: false, draft: '', url: '' },
+  data: { rows: [], selected: 0, total: 12, everySec: 60, loading: false, error: '', demo: false, onlySelected: false, settings: false, draft: '', url: '', editor: false, editingKey: null, choices: [], targetKey: '', alias: '', manageError: '' },
   onLoad() {
     this.quotes = {}; this.generation = 0; this.visible = false; this.busy = false;
     this.enabled = core.normalizeEnabled(null);
+    this.watchlist = core.normalizeIndexWatchlist(undefined);
     try {
       const prefs = wx.getStorageSync(PREFS);
-      this.enabled = core.normalizeEnabled(prefs && prefs.enabled);
+      this.watchlist = core.normalizeIndexWatchlist(prefs && prefs.watchlist);
+      this.enabled = core.normalizeEnabled(prefs && prefs.enabled).filter(key => this.watchlist.some(item => item.key === key));
       const url = core.validateApiUrl((prefs && prefs.url) || 'http://127.0.0.1:8787');
       this.setData({ url, draft: url });
       const saved = wx.getStorageSync(CACHE);
@@ -35,8 +37,8 @@ Page({
     if (this.requestTask) this.requestTask.abort();
   },
   renderRows() {
-    const rows = core.buildRows(this.quotes, this.enabled, this.data.everySec);
-    this.setData({ rows: rows.filter(row => !this.data.onlySelected || row.enabled), selected: this.enabled.length });
+    const rows = core.buildManagedIndexRows(this.quotes, this.enabled, this.watchlist, this.data.everySec);
+    this.setData({ rows: rows.filter(row => !this.data.onlySelected || row.enabled), selected: rows.filter(row => row.enabled).length, total: this.watchlist.length });
   },
   async refresh() {
     if (this.busy || !this.visible) return;
@@ -67,10 +69,33 @@ Page({
   },
   toggleFilter() { this.setData({ onlySelected: !this.data.onlySelected }); this.renderRows(); },
   toggleSettings() { this.setData({ settings: !this.data.settings }); },
+  openIndexEditor(event) {
+    const key = event.currentTarget.dataset.key || null;
+    const original = this.watchlist.find(item => item.key === key);
+    const choices = core.INDEX_CATALOG.filter(def => def.key === key || !this.watchlist.some(item => item.key === def.key));
+    this.setData({ editor: true, editingKey: key, choices, targetKey: key || (choices[0] && choices[0].key) || '', alias: (original && original.alias) || '', manageError: '' });
+    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+  },
+  chooseTarget(event) { this.setData({ targetKey: event.currentTarget.dataset.key }); },
+  inputAlias(event) { this.setData({ alias: event.detail.value }); },
+  cancelEditor() { this.setData({ editor: false, manageError: '' }); },
+  saveTarget() {
+    try {
+      const original = this.data.editingKey, key = this.data.targetKey;
+      this.watchlist = core.saveIndexTarget(this.watchlist, original, key, this.data.alias);
+      this.enabled = original === null ? [...this.enabled, key] : this.enabled.map(value => value === original ? key : value);
+      this.setData({ editor: false, manageError: '' }); this.savePrefs(); this.renderRows();
+    } catch (error) { this.setData({ manageError: error.message }); }
+  },
+  deleteTarget(event) {
+    const key = event.currentTarget.dataset.key;
+    this.watchlist = this.watchlist.filter(item => item.key !== key); this.enabled = this.enabled.filter(value => value !== key);
+    this.setData({ editor: false, manageError: '' }); this.savePrefs(); this.renderRows();
+  },
   openStocks() { wx.navigateTo({ url: '/pages/stocks/index' }); },
   inputUrl(event) { this.setData({ draft: event.detail.value }); },
   savePrefs() {
-    try { wx.setStorageSync(PREFS, { url: this.data.url, enabled: this.enabled }); }
+    try { wx.setStorageSync(PREFS, { url: this.data.url, enabled: this.enabled, watchlist: this.watchlist }); }
     catch (_) { this.setData({ error: '设置保存失败' }); }
   },
   saveUrl() {

@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
-import { addStock, buildStockRows, fetchStockSnapshot, mergeStockQuotes, normalizeStockWatchlist, parseStockSnapshot, StockQuoteMap } from '@market-monitor/core';
+import { addStock, buildStockRows, fetchStockSnapshot, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, StockAliases, StockQuoteMap, validateDisplayName } from '@market-monitor/core';
 
 export function registerStockMonitor(context: vscode.ExtensionContext) {
   const changed = new vscode.EventEmitter<void>();
   let symbols = normalizeStockWatchlist(context.globalState.get('stocks.watchlist'));
+  let aliases: StockAliases = normalizeStockAliases(context.globalState.get('stocks.aliases'), symbols);
   let quotes: StockQuoteMap = {}, demo = false, error = '', everySec = 60, generation = 0, disposed = false;
   let controller: AbortController | undefined;
   let url = vscode.workspace.getConfiguration('marketMonitor').get<string>('apiUrl', 'http://127.0.0.1:8787');
@@ -21,10 +22,11 @@ export function registerStockMonitor(context: vscode.ExtensionContext) {
       const items: vscode.TreeItem[] = [];
       if (demo && symbols.length) items.push(new vscode.TreeItem('演示数据 · 非真实行情'));
       if (error) { const item = new vscode.TreeItem(error); item.iconPath = new vscode.ThemeIcon('warning'); items.push(item); }
-      for (const row of buildStockRows(quotes, symbols, everySec)) {
+      for (const row of buildStockRows(quotes, symbols, everySec, Date.now(), aliases)) {
         const item = new vscode.TreeItem(`${row.symbol}  ${row.priceText} USD  ${row.changeText}`);
-        item.description = `${row.stale && row.source ? '偏旧 · ' : ''}${row.ageText}`;
-        item.tooltip = `${row.name}\n美股 · USD · 常规交易时段\n${row.source || '暂无数据'}\n${row.ageText}`;
+        item.id = row.symbol; item.contextValue = 'stockTarget';
+        item.description = `${row.name} · ${row.stale && row.source ? '偏旧 · ' : ''}${row.ageText}`;
+        item.tooltip = `${row.name}\n${row.canonicalName}\n美股 · USD · 常规交易时段\n${row.source || '暂无数据'}\n${row.ageText}`;
         item.iconPath = new vscode.ThemeIcon(row.stale ? 'history' : row.tone === 'up' ? 'arrow-up' : row.tone === 'down' ? 'arrow-down' : 'dash');
         item.command = { command: 'marketMonitor.stocks.refresh', title: '刷新美股' }; items.push(item);
       }
@@ -52,7 +54,8 @@ export function registerStockMonitor(context: vscode.ExtensionContext) {
   async function updateWatchlist(next: string[]) {
     generation++; controller?.abort(); controller = undefined;
     symbols = next; quotes = mergeStockQuotes(quotes, [], symbols); error = '';
-    await context.globalState.update('stocks.watchlist', symbols); changed.fire(); void refresh();
+    aliases = normalizeStockAliases(aliases, symbols);
+    await context.globalState.update('stocks.watchlist', symbols); await context.globalState.update('stocks.aliases', aliases); changed.fire(); void refresh();
   }
   context.subscriptions.push(changed, vscode.window.registerTreeDataProvider('marketMonitor.stocks', tree));
   context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.refresh', refresh));
@@ -63,7 +66,20 @@ export function registerStockMonitor(context: vscode.ExtensionContext) {
     try { await updateWatchlist(addStock(symbols, input)); }
     catch (e) { error = e instanceof Error ? e.message : '添加失败'; changed.fire(); }
   }));
-  context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.remove', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.edit', async (item?: vscode.TreeItem) => {
+    const selected = item?.id && symbols.includes(item.id) ? item.id : (await vscode.window.showQuickPick(symbols.map(symbol => ({ label: symbol, symbol })), { title: '选择要编辑的美股' }))?.symbol;
+    if (!selected) return;
+    const input = await vscode.window.showInputBox({ title: '编辑美股代码', value: selected,
+      validateInput: value => { try { saveStockTarget(symbols, aliases, selected, value, aliases[selected] || ''); return null; } catch (e) { return e instanceof Error ? e.message : '代码不正确'; } } });
+    if (input === undefined) return;
+    const alias = await vscode.window.showInputBox({ title: '个股显示名称', prompt: '可选，留空使用行情名称', value: aliases[selected] || '',
+      validateInput: value => { try { validateDisplayName(value); return null; } catch (e) { return e instanceof Error ? e.message : '名称不正确'; } } });
+    if (alias === undefined) return;
+    try { const next = saveStockTarget(symbols, aliases, selected, input, alias); aliases = next.aliases; await updateWatchlist(next.symbols); }
+    catch (e) { error = e instanceof Error ? e.message : '编辑失败'; changed.fire(); }
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.remove', async (item?: vscode.TreeItem) => {
+    if (item?.id && symbols.includes(item.id)) { await updateWatchlist(symbols.filter(symbol => symbol !== item.id)); return; }
     const selected = await vscode.window.showQuickPick(symbols.map(symbol => ({ label: symbol, symbol })), { canPickMany: true, title: '选择要移除的美股' });
     if (selected) await updateWatchlist(symbols.filter(symbol => !selected.some(item => item.symbol === symbol)));
   }));
