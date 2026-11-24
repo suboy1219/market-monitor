@@ -5,10 +5,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 
-function pageHarness(section = 'indices', storage = new Map()) {
+function pageHarness(section = 'indices', storage = new Map(), suppliedPayload) {
   const file = path.resolve(__dirname, `../apps/wechat/miniprogram/pages/${section}/index.js`);
   let definition;
-  const payload = { ok: true, everySec: 60, demo: true, quotes: section === 'indices' ? [{ key: 'vix', last: 18.5, pct: 2, ts: Date.now(), source: 'demo' }]
+  const payload = suppliedPayload || { ok: true, everySec: 60, demo: true, quotes: section === 'indices' ? [{ key: 'vix', last: 18.5, pct: 2, ts: Date.now(), source: 'demo' }]
     : [{ key: 'US:AAPL', symbol: 'AAPL', market: 'US', currency: 'USD', name: 'Apple', last: 200, changePct: 1, ts: Date.now(), source: 'demo' }] };
   const wx = {
     getStorageSync: key => storage.get(key), setStorageSync: (key, value) => storage.set(key, value), removeStorageSync: key => storage.delete(key),
@@ -24,12 +24,65 @@ function pageHarness(section = 'indices', storage = new Map()) {
 }
 test('mini program executes shared contract, refreshes, remembers selection, stops in background', async () => {
   const { page, storage } = pageHarness();
-  page.onLoad(); assert.equal(page.data.rows.length, 12);
+  page.onLoad(); assert.equal(page.data.rows.length, 8);
   page.visible = true; await page.refresh();
   assert.equal(page.data.demo, true); assert.equal(page.data.rows[0].priceText, '18.50');
   page.toggleIndex({ currentTarget: { dataset: { key: 'vix' } } });
-  assert.equal(page.data.selected, 11); assert.equal(storage.size, 2);
+  assert.equal(page.data.selected, 7); assert.equal(storage.size, 2);
   page.onHide(); assert.equal(page.visible, false);
+});
+
+test('WeChat excludes virtual currencies from restored preferences, cache, incoming quotes and editor choices', async () => {
+  const shared = require('../packages/core/dist');
+  const hidden = ['btc', 'btcfg', 'usdtrmb', 'usdcrmb'];
+  const ts = Date.now() - 600000;
+  const payload = { ok: true, everySec: 60, demo: false, quotes: shared.INDEX_CATALOG.map(def => ({ key: def.key, last: 20, changePct: 1, ts, source: 'fixture' })) };
+  const prefsKey = 'market-monitor:preferences:v1', cacheKey = 'market-monitor:snapshot:v1';
+  const storage = new Map([
+    [prefsKey, { url: 'http://127.0.0.1:8787', enabled: shared.INDEX_CATALOG.map(def => def.key), watchlist: shared.INDEX_CATALOG.map(def => ({ key: def.key, alias: def.key === 'vix' ? '我的恐慌' : '' })) }],
+    [cacheKey, payload],
+  ]);
+  const { page } = pageHarness('indices', storage, payload);
+  page.onLoad();
+  assert.equal(page.data.total, 8); assert.equal(page.data.selected, 8);
+  assert.equal(page.data.rows[0].name, '我的恐慌');
+  const assertFiltered = () => {
+    for (const key of hidden) {
+      assert.equal(page.data.rows.some(row => row.key === key), false);
+      assert.equal(page.quotes[key], undefined);
+      assert.equal(storage.get(prefsKey).watchlist.some(item => item.key === key), false);
+      assert.equal(storage.get(prefsKey).enabled.includes(key), false);
+      assert.equal(storage.get(cacheKey).quotes.some(quote => quote.key === key), false);
+    }
+    assert.ok(storage.get(cacheKey).quotes.every(quote => quote.ts === ts));
+  };
+  assertFiltered();
+  page.visible = true; await page.refresh(); assertFiltered();
+  page.toggleIndex({ currentTarget: { dataset: { key: 'btc' } } });
+  assert.equal(page.data.selected, 8);
+  for (const item of [...page.watchlist]) page.deleteTarget({ currentTarget: { dataset: { key: item.key } } });
+  page.openIndexEditor({ currentTarget: { dataset: {} } });
+  assert.equal(page.data.choices.length, 8);
+  assert.ok(page.data.choices.every(choice => !hidden.includes(choice.key)));
+  page.chooseTarget({ currentTarget: { dataset: { key: 'btc' } } }); page.saveTarget();
+  assert.match(page.data.manageError, /微信支持的行情目录/); assert.equal(page.data.total, 0);
+  const restored = pageHarness('indices', storage).page; restored.onLoad();
+  assert.equal(restored.data.total, 0);
+  const hiddenPayload = { ...payload, quotes: payload.quotes.filter(quote => hidden.includes(quote.key)) };
+  const hiddenStorage = new Map([
+    [prefsKey, { url: 'http://127.0.0.1:8787', enabled: hidden, watchlist: hidden }],
+    [cacheKey, hiddenPayload],
+  ]);
+  const hiddenOnly = pageHarness('indices', hiddenStorage, hiddenPayload).page;
+  hiddenOnly.onLoad(); hiddenOnly.visible = true; await hiddenOnly.refresh();
+  assert.equal(hiddenOnly.data.total, 0); assert.equal(hiddenOnly.data.rows.length, 0);
+  assert.equal(Object.keys(hiddenOnly.quotes).length, 0); assert.equal(hiddenStorage.get(cacheKey).quotes.length, 0);
+  assert.match(hiddenOnly.data.error, /未返回有效报价/);
+  hiddenOnly.onHide();
+  // The full core used by Android/browser/VS Code still contains all twelve instruments.
+  assert.equal(shared.INDEX_CATALOG.length, 12);
+  assert.ok(hidden.every(key => shared.normalizeIndexWatchlist(undefined).some(item => item.key === key)));
+  page.onHide();
 });
 
 test('mini program index management edits names, replaces instruments, deletes all and re-adds from the catalog', () => {

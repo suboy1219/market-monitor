@@ -16,6 +16,7 @@
     "build:browser": "node scripts/build-browser.cjs",
     "start:browser": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node scripts/preview-browser.cjs",
     "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs",
+    "check:android": "npm run build -w @market-monitor/core && npm run bundle:check -w @market-monitor/android",
     "test": "npm run build && node --test tests/*.test.cjs",
     "test:browser": "npm run build && playwright test",
     "diagnose:market": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node scripts/diagnose-market.cjs",

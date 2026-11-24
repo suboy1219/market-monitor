@@ -1,9 +1,9 @@
-const core = require('../../shared/index.js');
+const core = require('../../utils/indices.js');
 const PREFS = 'market-monitor:preferences:v1';
 const CACHE = 'market-monitor:snapshot:v1';
 
 Page({
-  data: { rows: [], selected: 0, total: 12, everySec: 60, loading: false, error: '', demo: false, onlySelected: false, settings: false, draft: '', url: '', editor: false, editingKey: null, choices: [], targetKey: '', alias: '', manageError: '' },
+  data: { rows: [], selected: 0, total: core.INDEX_CATALOG.length, everySec: 60, loading: false, error: '', demo: false, onlySelected: false, settings: false, draft: '', url: '', editor: false, editingKey: null, choices: [], targetKey: '', alias: '', manageError: '' },
   onLoad() {
     this.quotes = {}; this.generation = 0; this.visible = false; this.busy = false;
     this.enabled = core.normalizeEnabled(null);
@@ -19,9 +19,10 @@ Page({
         const snapshot = core.parseSnapshot(saved);
         this.quotes = core.mergeQuotes({}, snapshot.quotes);
         this.setData({ everySec: snapshot.everySec, demo: snapshot.demo });
+        wx.setStorageSync(CACHE, { ok: true, ...snapshot });
       }
     } catch (_) { this.setData({ url: 'http://127.0.0.1:8787', draft: 'http://127.0.0.1:8787', error: '本地记录未能恢复' }); }
-    this.renderRows();
+    this.savePrefs(); this.renderRows();
   },
   onShow() { this.visible = true; this.refresh(); this.startTimer(); },
   onHide() { this.stop(); },
@@ -64,6 +65,7 @@ Page({
   },
   toggleIndex(event) {
     const key = event.currentTarget.dataset.key;
+    if (!this.watchlist.some(item => item.key === key)) return;
     this.enabled = core.normalizeEnabled(this.enabled.includes(key) ? this.enabled.filter(x => x !== key) : [...this.enabled, key]);
     this.savePrefs(); this.renderRows();
   },
@@ -71,6 +73,7 @@ Page({
   toggleSettings() { this.setData({ settings: !this.data.settings }); },
   openIndexEditor(event) {
     const key = event.currentTarget.dataset.key || null;
+    if (key && !this.watchlist.some(item => item.key === key)) return;
     const original = this.watchlist.find(item => item.key === key);
     const choices = core.INDEX_CATALOG.filter(def => def.key === key || !this.watchlist.some(item => item.key === def.key));
     this.setData({ editor: true, editingKey: key, choices, targetKey: key || (choices[0] && choices[0].key) || '', alias: (original && original.alias) || '', manageError: '' });

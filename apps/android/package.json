@@ -1,6 +1,6 @@
 {
   "name": "@market-monitor/android", "version": "0.1.0", "private": true,
-  "scripts": { "start": "react-native start", "android": "react-native run-android", "typecheck": "tsc --noEmit" },
+  "scripts": { "start": "react-native start", "android": "react-native run-android", "typecheck": "tsc --noEmit", "bundle:check": "react-native bundle --platform android --dev false --entry-file index.js --bundle-output ../../output/android/index.android.bundle --assets-dest ../../output/android/assets --max-workers 2" },
   "dependencies": {
     "@market-monitor/core": "0.1.0", "react": "19.2.0", "react-native": "0.83.6",
     "react-native-safe-area-context": "5.6.2", "@react-native-async-storage/async-storage": "2.2.0"
