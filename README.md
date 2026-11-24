@@ -10,9 +10,9 @@
 - 已完成浏览器交互验收：390px 与 320px 两种宽度，覆盖关注筛选、名称编辑、目录替换、删除至空后重载与重新添加、美股重复代码与更换代码、请求失败保留旧报价和源时间。修复浏览器关注框、目录单选和页签未暴露选中状态的问题。
 - 已完成真实公开源可达性检查：2026-11-24 20:53（北京时间）诊断返回 12/12 项目录行情及 AAPL、MSFT、NVDA 三只美股报价，源请求无错误。首轮 CoinGecko/CNN 曾失败，后续请求恢复；单次成功不代表持续可用。腾讯、新浪已改为保留响应中的北京时间，CNN 缺少源时间时不再使用接收时间补齐。
 - 微信端目录已限定为 8 项，隐藏 BTC、比特币恐惧贪婪、USDT/RMB 和 USDC/RMB，并清理旧配置/缓存中的这些条目；Android、浏览器和 VS Code 保留完整 12 项目录。
-- Android 已通过原生 Metro JS bundle 生成和原生依赖自动链接配置检查。本机 JDK 17、SDK Platform 36、Build Tools 36 和 NDK 27.1.12297006 已齐备。已配置并启动 Pixel 6 / API 36 模拟器，WHPX 加速可用，ADB 已识别设备并确认系统启动完成；App 尚未编译或安装。Metro 的 Android 开发 bundle 和行情 API 均已完成本机 HTTP 联通检查。
-- 验证范围：浏览器交互测试使用显式演示行情；真实行情已通过适配器取价检查，部分数据为延迟、日度或休市旧报价，保留源时间。小程序开发者工具、VS Code 扩展宿主和 Android 原生设备仍需分别验收。尚未执行原生编译或 APK 打包。
-- 后续衔接：进行小程序、VS Code 和 Android 设备验收；仅在明确要求时编译或打包 APK。部署、跨设备同步、图表和提醒尚未实现。
+- Android 已完成首次原生编译：x86_64 调试 APK 已安装到 Pixel 6 / API 36 模拟器，并正常启动。已检查指数与美股真实行情、大小卡片切换、重启后小号设置和自选恢复，以及后台返回前台；崩溃缓冲区未发现记录。SDK 36、NDK 27.1.12297006 和 WHPX 加速均已就绪。
+- 验证范围：浏览器交互测试使用显式演示行情；Android 模拟器使用公开源真实行情，部分数据为延迟、日度或休市旧报价，保留源时间。小程序开发者工具、VS Code 扩展宿主和 Android ARM 真机仍需分别验收。正式 release 包尚未构建或签名。
+- 后续衔接：继续小程序、VS Code 及 Android ARM 真机验收；仅在明确要求时编译或打包其他 APK。部署、跨设备同步、图表和提醒尚未实现。
 
 ## 标的管理
 
@@ -126,7 +126,7 @@ React Native 0.83.6，独立包名 `com.marketmonitor`，使用官方对应版�
 npm.cmd run check:android
 ```
 
-该命令通过 Metro 按 Android 平台解析和转换 JS 及依赖，产物保存在 `output/android`，不进入 Git。当前已验证发布模式 JS bundle 可生成、开发模式 `/index.bundle?platform=android` 返回 HTTP 200、行情 API 可返回完整 12 项目录及三只样例美股报价。模拟器已就绪，但尚未安装 App 或验证原生界面、手势及设备生命周期。
+该命令通过 Metro 按 Android 平台解析和转换 JS 及依赖，产物保存在 `output/android`，不进入 Git。已验证发布模式 JS bundle 可生成、开发模式 `/index.bundle?platform=android` 返回 HTTP 200、行情 API 可返回完整 12 项目录及三只样例美股报价。另已完成 x86_64 调试 APK 的原生编译和模拟器安装，原生验收范围见下文。
 
 本机已安装 Android Emulator 和 `system-images;android-36;google_apis;x86_64`，并创建 `MarketMonitor_API36` 虚拟手机（Pixel 6、1080×2400、3GB RAM、4 核、WHPX 加速）。AVD 数据位于 `D:\Android\Avd\MarketMonitor_API36.avd`，不放入仓库；时区设为上海。无需登录 Google 账号即可进入系统桌面。已验证首次启动及重启后 `sys.boot_completed=1`，模拟器通过 `10.0.2.2:8787/health` 和 `10.0.2.2:8081/status` 均可收到 HTTP 200。
 
@@ -143,7 +143,18 @@ npm.cmd run dev:api
 npm.cmd run start:android
 ```
 
-只有明确准备运行到设备时才执行 `npm.cmd run run:android`，它会编译并安装 debug 应用；本轮开发没有执行它。没有配置正式发布签名，release 不会使用模板 debug 密钥签名。
+只有明确准备运行到设备时才执行 `npm.cmd run run:android`，它会编译并安装 debug 应用。没有配置正式发布签名，release 不会使用模板 debug 密钥签名。
+
+本次在用户要求后，已用以下命令为当前 x86_64 模拟器构建调试 APK：
+
+```powershell
+cd apps/android/android
+.\gradlew.bat :app:assembleDebug "-PreactNativeArchitectures=x86_64" --console=plain --max-workers=4
+```
+
+构建产物为 `apps/android/android/app/build/outputs/apk/debug/app-debug.apk`，另复制到 `output/market-monitor-debug-x86_64.apk` 便于本机预览；约 33MB，均不进入 Git。此包仅含 x86_64 原生库，使用项目模板 debug 签名，运行时依赖 Metro 提供 JS，并依赖行情服务；不能作为 ARM 手机安装包或独立正式发布包使用。
+
+已在 `MarketMonitor_API36` 安装并启动 `com.marketmonitor/.MainActivity`。实际检查了指数/个股页面及真实报价、卡片大号与小号切换（VIX 卡片高度约 445px / 265px）、强制停止后重新打开恢复小号设置和 AAPL 自选、从后台回到前台。Android 崩溃缓冲区未发现记录。未进行 ARM 真机、离线启动、长时间后台运行或正式发布验收。
 
 模拟器默认行情地址为 `http://10.0.2.2:8787`。真机连接电脑时，在服务 `.env` 中将 `HOST` 设为电脑局域网 IP，并在 App 设置填写该 IP 的地址；也可用 `adb reverse tcp:8787 tcp:8787` 后填写 `http://127.0.0.1:8787`。HTTP 仅供 debug 局域网开发，release 禁止明文请求。
 
