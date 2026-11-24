@@ -7,7 +7,7 @@ const PREFS = 'market-monitor:stocks:watchlist:v1', CACHE = 'market-monitor:stoc
 const ALIASES = 'market-monitor:stocks:aliases:v1';
 const c = { panel: '#121d28', line: '#233446', text: '#ecf3f9', muted: '#91a4b7', brand: '#76e0ca' };
 
-export default function StockMonitor({ url, onEditStart }: { url: string; onEditStart?: () => void }) {
+export default function StockMonitor({ url, compact = false, onEditStart }: { url: string; compact?: boolean; onEditStart?: () => void }) {
   const [symbols, setSymbols] = useState<string[]>([]), [input, setInput] = useState('');
   const [aliases, setAliases] = useState<StockAliases>({}), [alias, setAlias] = useState(''), [editing, setEditing] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<StockQuoteMap>({}), [ready, setReady] = useState(false);
@@ -104,10 +104,10 @@ export default function StockMonitor({ url, onEditStart }: { url: string; onEdit
     {!!error && <Text accessibilityRole="alert" style={s.warning}>{error}。已有报价保留原时间。</Text>}
     <View style={s.toolbar}><Text style={s.meta}>自选股票</Text><Pressable accessibilityRole="button" disabled={loading || !symbols.length} onPress={() => void refresh()}><Text style={[s.buttonText, (!symbols.length || loading) && s.disabled]}>{loading ? '更新中…' : '刷新行情'}</Text></Pressable></View>
     {ready && !rows.length && <View style={s.empty}><Text style={s.label}>还没有关注的美股</Text><Text style={s.emptyText}>输入股票代码添加自选，报价、涨跌和数据时间会显示在这里。</Text></View>}
-    {rows.map(row => <View key={row.key} style={[s.card, row.stale && s.stale]}>
-      <View style={s.cardHeader}><View style={s.flex}><Text style={s.symbol}>{row.symbol}<Text style={s.market}>  US · USD</Text></Text><Text style={s.company}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`编辑 ${row.symbol}`} onPress={() => { setEditing(row.symbol); setInput(row.symbol); setAlias(aliases[row.symbol] || ''); setInputError(''); onEditStart?.(); }} style={s.remove}><Text style={s.buttonText}>编辑</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} onPress={() => remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
-      <View style={[s.values, row.stale && s.disabled]}><Text style={s.price}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={s.meta}>{row.absoluteChangeText} USD</Text></View></View>
-      <Text style={s.meta}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}{row.source ? ` · ${row.source}` : ''}</Text>
+    {rows.map(row => <View key={row.key} testID={`stock-card-${row.symbol}`} style={[s.card, compact && s.compactCard, row.stale && s.stale]}>
+      <View style={s.cardHeader}><View style={s.flex}><Text style={[s.symbol, compact && s.compactSymbol]}>{row.symbol}<Text style={s.market}>  US · USD</Text></Text><Text style={[s.company, compact && s.compactCompany]}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`编辑 ${row.symbol}`} onPress={() => { setEditing(row.symbol); setInput(row.symbol); setAlias(aliases[row.symbol] || ''); setInputError(''); onEditStart?.(); }} style={s.remove}><Text style={s.buttonText}>编辑</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} onPress={() => remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
+      <View style={[s.values, compact && s.compactValues, row.stale && s.disabled]}><Text style={[s.price, compact && s.compactPrice]}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, compact && s.compactChange, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={[s.meta, compact && s.compactMeta]}>{row.absoluteChangeText} USD</Text></View></View>
+      <Text style={[s.meta, compact && s.compactMeta]}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}{row.source ? ` · ${row.source}` : ''}</Text>
     </View>)}
     <Text style={s.footer}>涨红跌绿 · 自选保存在本机 · 盘前盘后不混入常规报价</Text>
   </View>;
@@ -124,5 +124,7 @@ const s = StyleSheet.create({
   market: { color: c.muted, fontSize: 12, fontWeight: '400' }, company: { color: c.muted, fontSize: 14, marginTop: 5 }, remove: { padding: 8 },
   values: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginVertical: 16 }, price: { color: c.text, fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
   changes: { alignItems: 'flex-end' }, change: { color: c.muted, fontSize: 18 }, up: { color: '#f47979' }, down: { color: '#6ed5af' }, disabled: { opacity: 0.5 },
+  compactCard: { padding: 10, borderRadius: 10, marginBottom: 8 }, compactSymbol: { fontSize: 15 }, compactCompany: { fontSize: 12, marginTop: 2 },
+  compactValues: { marginVertical: 4 }, compactPrice: { fontSize: 20 }, compactChange: { fontSize: 14 }, compactMeta: { fontSize: 11, lineHeight: 16 },
   footer: { color: c.muted, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: 16 },
 });
