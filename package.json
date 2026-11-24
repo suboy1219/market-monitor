@@ -18,6 +18,7 @@
     "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs",
     "test": "npm run build && node --test tests/*.test.cjs",
     "test:browser": "npm run build && playwright test",
+    "diagnose:market": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node scripts/diagnose-market.cjs",
     "dev:api": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node --env-file-if-exists=.env services/market-api/dist/server.js",
     "start:android": "npm run start -w @market-monitor/android",
     "run:android": "npm run android -w @market-monitor/android",

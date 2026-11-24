@@ -13,11 +13,45 @@ function number(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
-function quote(key: string, value: unknown, previous: unknown, source: string, ts = Date.now(), points = false): IndexQuote {
+function quote(key: string, value: unknown, previous: unknown, source: string, ts: number, points = false): IndexQuote {
   const last = number(value), ref = number(previous);
   if (last === null) throw new Error('empty quote');
   const change = ref === null ? null : last - ref;
   return { key, last, change, changePct: change === null ? null : points ? change : ref === 0 ? null : change / ref! * 100, ts, source };
+}
+
+// These text feeds publish Beijing date/time fields, regardless of the server timezone.
+function chinaTimestamp(date: string | undefined, time: string | undefined): number {
+  if (!date || !time || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}:\d{2}$/.test(time)) throw new Error('missing source timestamp');
+  const local = `${date}T${time}`, ts = Date.parse(`${local}+08:00`);
+  if (!Number.isFinite(ts) || new Date(ts + 8 * 3600000).toISOString().slice(0, 19) !== local) throw new Error('invalid source timestamp');
+  return ts;
+}
+
+export function parseTencentQuotes(text: string): IndexQuote[] {
+  const rows: IndexQuote[] = [];
+  for (const [key, code] of [['gold', 'hf_GC'], ['oil', 'hf_CL']]) {
+    const match = text.match(new RegExp(`v_${code}="([^"]+)"`));
+    if (!match) continue;
+    const fields = match[1].split(',');
+    try { rows.push(quote(key, fields[0], fields[7], `Tencent ${code} · 源时间 UTC+8`, chinaTimestamp(fields[12], fields[6]))); }
+    catch { /* A malformed row must not discard the other instrument. */ }
+  }
+  return rows;
+}
+
+export function parseSinaQuotes(text: string): IndexQuote[] {
+  const rows: IndexQuote[] = [];
+  for (const [key, code, price, ref, date, time] of [
+    ['ndx', 'hf_NQ', 0, 7, 12, 6], ['dxy', 'DINIW', 1, 3, 10, 0], ['hkdcny', 'fx_shkdcnh', 1, 3, 17, 0],
+  ] as const) {
+    const match = text.match(new RegExp(`hq_str_${code}="([^"]+)"`));
+    if (!match) continue;
+    const fields = match[1].split(',');
+    try { rows.push(quote(key, fields[price], fields[ref], `Sina ${code} · 源时间 UTC+8`, chinaTimestamp(fields[date], fields[time]))); }
+    catch { /* Missing source times stay missing instead of becoming receipt times. */ }
+  }
+  return rows;
 }
 
 // Source identities and field mappings migrated from CPG indexMonitor.ts/app.py.
@@ -25,29 +59,13 @@ function quote(key: string, value: unknown, previous: unknown, source: string, t
 async function tencent(): Promise<IndexQuote[]> {
   const response = await fetch('https://qt.gtimg.cn/q=hf_GC,hf_CL', { signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const text = await response.text(), rows: IndexQuote[] = [];
-  for (const [key, code] of [['gold', 'hf_GC'], ['oil', 'hf_CL']]) {
-    const match = text.match(new RegExp(`v_${code}="([^"]+)"`));
-    if (match) {
-      const fields = match[1].split(',');
-      rows.push(quote(key, fields[0], fields[7], `Tencent ${code} · 接收时间`));
-    }
-  }
-  return rows;
+  return parseTencentQuotes(await response.text());
 }
 async function sina(): Promise<IndexQuote[]> {
   const response = await fetch('https://hq.sinajs.cn/list=hf_NQ,DINIW,fx_shkdcnh', {
     headers: { Referer: 'https://finance.sina.com.cn' }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const text = await response.text(), rows: IndexQuote[] = [];
-  for (const [key, code, price, ref] of [['ndx', 'hf_NQ', 0, 7], ['dxy', 'DINIW', 1, 3], ['hkdcny', 'fx_shkdcnh', 1, 3]] as const) {
-    const match = text.match(new RegExp(`hq_str_${code}="([^"]+)"`));
-    if (match) {
-      const fields = match[1].split(',');
-      rows.push(quote(key, fields[price], fields[ref], `Sina ${code} · 接收时间`));
-    }
-  }
-  return rows;
+  return parseSinaQuotes(await response.text());
 }
 async function crypto(): Promise<IndexQuote[]> {
   const data = await getJson('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,tether,usd-coin&vs_currencies=usd,cny&include_24hr_change=true&include_last_updated_at=true&precision=full');
@@ -66,7 +84,8 @@ async function cnn(): Promise<IndexQuote[]> {
     Origin: 'https://www.cnn.com', Referer: 'https://www.cnn.com/markets/fear-and-greed' });
   const row = data.fear_and_greed;
   const ts = Date.parse(row?.timestamp);
-  return [quote('cnnfg', row?.score, row?.previous_close, 'CNN', Number.isFinite(ts) ? ts : Date.now(), true)];
+  if (!Number.isFinite(ts)) throw new Error('missing source timestamp');
+  return [quote('cnnfg', row?.score, row?.previous_close, 'CNN', ts, true)];
 }
 async function alternative(): Promise<IndexQuote[]> {
   const data = await getJson('https://api.alternative.me/fng/?limit=2&format=json');
@@ -107,7 +126,11 @@ export async function fetchProvider(env: NodeJS.ProcessEnv = process.env): Promi
   const quotes: IndexQuote[] = [], errors: string[] = [];
   const providers = { tencent, sina, crypto, cnn, alternative };
   await Promise.all(Object.entries(providers).map(async ([name, fetcher]) => {
-    try { quotes.push(...await fetcher()); } catch { errors.push(name); }
+    try {
+      const valid = parseSnapshot({ ok: true, quotes: await fetcher() }).quotes;
+      quotes.push(...valid);
+      if (!valid.length) errors.push(name);
+    } catch { errors.push(name); }
   }));
   // Yahoo is a serial fallback; avoid the source-wide 429 caused by parallel requests.
   const fallback: Record<string, string> = { vix: '^VIX', ust30: '^TYX', ndx: 'NQ=F', gold: 'GC=F', oil: 'CL=F', dxy: 'DX-Y.NYB', hkdcny: 'HKDCNY=X' };
