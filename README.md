@@ -10,7 +10,7 @@
 - 已完成浏览器交互验收：390px 与 320px 两种宽度，覆盖关注筛选、名称编辑、目录替换、删除至空后重载与重新添加、美股重复代码与更换代码、请求失败保留旧报价和源时间。修复浏览器关注框、目录单选和页签未暴露选中状态的问题。
 - 已完成真实公开源可达性检查：2026-11-24 20:53（北京时间）诊断返回 12/12 项目录行情及 AAPL、MSFT、NVDA 三只美股报价，源请求无错误。首轮 CoinGecko/CNN 曾失败，后续请求恢复；单次成功不代表持续可用。腾讯、新浪已改为保留响应中的北京时间，CNN 缺少源时间时不再使用接收时间补齐。
 - 微信端目录已限定为 8 项，隐藏 BTC、比特币恐惧贪婪、USDT/RMB 和 USDC/RMB，并清理旧配置/缓存中的这些条目；Android、浏览器和 VS Code 保留完整 12 项目录。
-- Android 已通过原生 Metro JS bundle 生成和原生依赖自动链接配置检查。本机 JDK 17、SDK Platform 36、Build Tools 36 和 NDK 27.1.12297006 已齐备；设备检查尚未发现连接的手机或模拟器。Metro 的 Android 开发 bundle 和行情 API 均已完成本机 HTTP 联通检查。
+- Android 已通过原生 Metro JS bundle 生成和原生依赖自动链接配置检查。本机 JDK 17、SDK Platform 36、Build Tools 36 和 NDK 27.1.12297006 已齐备。已配置并启动 Pixel 6 / API 36 模拟器，WHPX 加速可用，ADB 已识别设备并确认系统启动完成；App 尚未编译或安装。Metro 的 Android 开发 bundle 和行情 API 均已完成本机 HTTP 联通检查。
 - 验证范围：浏览器交互测试使用显式演示行情；真实行情已通过适配器取价检查，部分数据为延迟、日度或休市旧报价，保留源时间。小程序开发者工具、VS Code 扩展宿主和 Android 原生设备仍需分别验收。尚未执行原生编译或 APK 打包。
 - 后续衔接：进行小程序、VS Code 和 Android 设备验收；仅在明确要求时编译或打包 APK。部署、跨设备同步、图表和提醒尚未实现。
 
@@ -126,7 +126,15 @@ React Native 0.83.6，独立包名 `com.marketmonitor`，使用官方对应版�
 npm.cmd run check:android
 ```
 
-该命令通过 Metro 按 Android 平台解析和转换 JS 及依赖，产物保存在 `output/android`，不进入 Git。当前已验证发布模式 JS bundle 可生成、开发模式 `/index.bundle?platform=android` 返回 HTTP 200、行情 API 可返回完整 12 项目录及三只样例美股报价。检查期间无已连接手机或模拟器，尚未验证原生界面、手势及设备生命周期。
+该命令通过 Metro 按 Android 平台解析和转换 JS 及依赖，产物保存在 `output/android`，不进入 Git。当前已验证发布模式 JS bundle 可生成、开发模式 `/index.bundle?platform=android` 返回 HTTP 200、行情 API 可返回完整 12 项目录及三只样例美股报价。模拟器已就绪，但尚未安装 App 或验证原生界面、手势及设备生命周期。
+
+本机已安装 Android Emulator 和 `system-images;android-36;google_apis;x86_64`，并创建 `MarketMonitor_API36` 虚拟手机（Pixel 6、1080×2400、3GB RAM、4 核、WHPX 加速）。AVD 数据位于 `D:\Android\Avd\MarketMonitor_API36.avd`，不放入仓库；时区设为上海。无需登录 Google 账号即可进入系统桌面。已验证首次启动及重启后 `sys.boot_completed=1`，模拟器通过 `10.0.2.2:8787/health` 和 `10.0.2.2:8081/status` 均可收到 HTTP 200。
+
+```powershell
+npm.cmd run start:emulator
+```
+
+该命令从 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 或本机 `local.properties` 定位 SDK，检查虚拟设备和硬件加速后打开模拟器窗口，不编译或安装 APK。启动日志写入被 Git 忽略的 `output/android-emulator.log`，关闭模拟器窗口即可退出。首次启动可能需要数分钟。可用 `npm.cmd run start:emulator -- 其他AVD名称` 启动已配置的其他虚拟设备。
 
 ```powershell
 # 终端一：启动独立行情服务

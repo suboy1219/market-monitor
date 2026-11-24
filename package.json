@@ -22,6 +22,7 @@
     "diagnose:market": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node scripts/diagnose-market.cjs",
     "dev:api": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node --env-file-if-exists=.env services/market-api/dist/server.js",
     "start:android": "npm run start -w @market-monitor/android",
+    "start:emulator": "node scripts/start-emulator.cjs",
     "run:android": "npm run android -w @market-monitor/android",
     "prepare:wechat": "npm run build -w @market-monitor/core && node scripts/sync-wechat.cjs"
   },
