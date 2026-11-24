@@ -17,9 +17,9 @@ test('API serves all three clients a timestamped versioned snapshot and coalesce
   const responses = await Promise.all([fetch(`${url}/v1/indices`), fetch(`${url}/v1/indices`)]);
   const data = await responses[0].json();
   assert.equal(calls, 1); assert.equal(responses[1].status, 200);
-  assert.equal(data.demo, true); assert.equal(data.schemaVersion, 1); assert.equal(data.quotes.length, 12);
-  assert.equal((await fetch(`${url}/v1/indices/catalog`).then(r => r.json())).indices.length, 12);
-  assert.equal((await fetch(`${url}/health`).then(r => r.json())).count, 12);
+  assert.equal(data.demo, true); assert.equal(data.schemaVersion, 1); assert.equal(data.quotes.length, 18);
+  assert.equal((await fetch(`${url}/v1/indices/catalog`).then(r => r.json())).indices.length, 18);
+  assert.equal((await fetch(`${url}/health`).then(r => r.json())).count, 18);
   assert.equal((await fetch(`${url}/orders`)).status, 404);
   assert.equal((await fetch(`${url}/v1/indices`, { method: 'POST' })).status, 405);
 });

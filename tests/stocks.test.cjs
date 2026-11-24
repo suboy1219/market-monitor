@@ -5,7 +5,7 @@ const core = require('../packages/core/dist');
 const { createMarketServer } = require('../services/market-api/dist/server');
 const { fetchStockProvider, parseYahooStock } = require('../services/market-api/dist/stocks');
 
-const sample = (symbol = 'AAPL', ts = Date.now()) => ({ key: `US:${symbol}`, symbol, name: symbol, market: 'US', currency: 'USD', last: 200, change: 2, changePct: 1, ts, source: 'fixture' });
+const sample = (symbol = 'AAPL', ts = Date.now()) => ({ ...core.stockIdentity(symbol), name: symbol, last: 200, change: 2, changePct: 1, ts, source: 'fixture' });
 async function api(t, provider) {
   const app = createMarketServer(undefined, provider);
   t.after(() => { app.close(); app.server.closeAllConnections(); });
@@ -13,12 +13,12 @@ async function api(t, provider) {
   return `http://127.0.0.1:${app.server.address().port}/v1/stocks`;
 }
 
-test('US watchlist canonicalizes share classes, preserves empty lists and limits additions', () => {
+test('US/HK watchlist canonicalizes share classes and HK codes, preserves empty lists and limits additions', () => {
   assert.deepEqual(core.addStock([], ' brk.b '), ['BRK-B']);
-  assert.deepEqual(core.normalizeStockWatchlist(['aapl', 'AAPL', '0700.HK', 'BRK.B', 'BRK-B']), ['AAPL', 'BRK-B']);
+  assert.deepEqual(core.normalizeStockWatchlist(['aapl', 'AAPL', '0700.HK', '00700', '700.hk', 'BRK.B', 'BRK-B']), ['AAPL', '0700.HK', 'BRK-B']);
   assert.deepEqual(core.normalizeStockWatchlist(null), []);
   assert.throws(() => core.addStock(['AAPL'], 'aapl'), /已在自选/);
-  for (const symbol of ['^GSPC', 'BTC-USD', '0700.HK', '600519.SS', 'AAPL/../../secret', 'AAPL?key=secret', '']) assert.throws(() => core.normalizeStockSymbol(symbol));
+  for (const symbol of ['^GSPC', 'BTC-USD', '00000.HK', '100000.HK', '600519.SS', 'AAPL/../../secret', 'AAPL?key=secret', '']) assert.throws(() => core.normalizeStockSymbol(symbol));
   const full = Array.from({ length: 20 }, (_, i) => `STK${i}`);
   assert.throws(() => core.addStock(full, 'AAPL'), /最多关注/);
 });
@@ -30,6 +30,65 @@ test('stock snapshot rejects currency/identity mismatches and future or missing 
   assert.equal(core.parseStockSnapshot({ ok: true, quotes: invalid }, ['AAPL'], now).quotes.length, 0);
   const parsed = core.parseStockSnapshot({ ok: true, quotes: [quote, quote], demo: true }, ['AAPL'], now);
   assert.equal(parsed.quotes.length, 1); assert.equal(parsed.quotes[0].ts, now); assert.equal(parsed.demo, true);
+});
+
+test('HK quotes keep their own identity, HKD units, source timestamps and persisted aliases', () => {
+  const quote = sample('0700.HK', Date.now() - 600000), now = Date.now();
+  assert.deepEqual(core.stockIdentity('00700'), { key: 'HK:0700.HK', symbol: '0700.HK', market: 'HK', currency: 'HKD' });
+  assert.throws(() => core.addStock(['0700.HK'], '700'), /已在自选/);
+  const bad = [{ ...quote, currency: 'USD' }, { ...quote, market: 'US' }, { ...quote, key: 'US:0700.HK' }, { ...quote, symbol: '700.HK' }];
+  assert.equal(core.parseStockSnapshot({ ok: true, quotes: bad }, ['0700.HK'], now).quotes.length, 0);
+  const parsed = core.parseStockSnapshot({ ok: true, quotes: [quote, sample('AAPL')] }, ['0700.HK', 'AAPL'], now);
+  const previous = core.mergeStockQuotes({}, parsed.quotes, ['0700.HK', 'AAPL']);
+  const merged = core.mergeStockQuotes(previous, [{ ...quote, last: 999, ts: quote.ts - 1 }], ['0700.HK']);
+  assert.equal(merged['HK:0700.HK'].ts, quote.ts); assert.equal(merged['HK:0700.HK'].last, 200);
+  assert.equal(merged['US:AAPL'], undefined);
+  const rows = core.buildStockRows(merged, ['0700.HK'], 60, now, { '0700.HK': '我的腾讯' });
+  assert.equal(rows[0].market, 'HK'); assert.equal(rows[0].currency, 'HKD'); assert.equal(rows[0].stale, true); assert.equal(rows[0].name, '我的腾讯');
+  const fractional = core.buildStockRows({ [quote.key]: { ...quote, last: 0.045, change: 0.001 } }, ['0700.HK'])[0];
+  assert.equal(fractional.priceText, '0.045'); assert.equal(fractional.absoluteChangeText, '+0.001');
+  const edited = core.saveStockTarget(['AAPL'], { AAPL: '观察' }, 'AAPL', '00700', '港股观察');
+  assert.deepEqual(edited.symbols, ['0700.HK']); assert.deepEqual(edited.aliases, { '0700.HK': '港股观察' });
+});
+
+test('all stock presets have distinct identities and matching demo metadata', async () => {
+  assert.equal(core.STOCK_CATALOG.length, 20);
+  assert.equal(new Set(core.STOCK_CATALOG.map(item => item.symbol)).size, 20);
+  assert.equal(core.STOCK_CATALOG.filter(item => item.market === 'HK').length, 10);
+  for (const item of core.STOCK_CATALOG) {
+    assert.equal(core.stockIdentity(item.symbol).market, item.market);
+    assert.equal(core.stockIdentity(item.symbol).currency, item.currency);
+  }
+  const symbols = core.STOCK_CATALOG.map(item => item.symbol);
+  const result = await fetchStockProvider(symbols, { MARKET_PROVIDER: 'demo' });
+  assert.deepEqual(result.errors, []);
+  assert.equal(core.parseStockSnapshot({ ok: true, ...result }, symbols).quotes.length, 20);
+});
+
+test('Yahoo HK adapter checks exchange, equity identity and HKD currency', async () => {
+  const ts = Math.floor(Date.now() / 1000) - 600;
+  const meta = { symbol: '0700.HK', currency: 'HKD', instrumentType: 'EQUITY', exchangeName: 'HKG', regularMarketPrice: 400, previousClose: 390, regularMarketTime: ts, postMarketPrice: 999 };
+  const data = patch => ({ chart: { result: [{ meta: { ...meta, ...patch } }] } });
+  const result = parseYahooStock('0700.HK', data({}));
+  assert.equal(result.key, 'HK:0700.HK'); assert.equal(result.currency, 'HKD'); assert.equal(result.last, 400); assert.equal(result.ts, ts * 1000);
+  for (const patch of [{ currency: 'CNY' }, { currency: 'USD' }, { instrumentType: 'ETF' }, { exchangeName: 'NMS' }, { symbol: 'TCEHY' }]) assert.throws(() => parseYahooStock('0700.HK', data(patch)));
+  let requested;
+  await fetchStockProvider(['00700'], { MARKET_PROVIDER: 'development' }, async url => { requested = url; return data({}); });
+  assert.ok(requested.includes('/0700.HK?'));
+});
+
+test('stock API normalizes HK aliases, caches by market and coalesces mixed-market requests', async t => {
+  const batches = [];
+  const base = await api(t, async symbols => {
+    batches.push([...symbols]); await new Promise(resolve => setTimeout(resolve, 20));
+    return { quotes: symbols.map(symbol => sample(symbol)), demo: false, everySec: 60, errors: [] };
+  });
+  const [mixed, hk] = await Promise.all([fetch(`${base}?symbols=AAPL,00700,700.HK`).then(r => r.json()), fetch(`${base}?symbols=0700.HK`).then(r => r.json())]);
+  assert.equal(batches.length, 1); assert.deepEqual(batches[0], ['AAPL', '0700.HK']);
+  assert.deepEqual(mixed.quotes.map(q => q.key), ['US:AAPL', 'HK:0700.HK']);
+  assert.equal(hk.quotes[0].currency, 'HKD'); assert.equal(hk.quotes[0].ts, mixed.quotes[1].ts);
+  const cached = await fetch(`${base}?symbols=700`).then(r => r.json());
+  assert.equal(batches.length, 1); assert.equal(cached.quotes[0].key, 'HK:0700.HK');
 });
 
 test('stock merges retain source times through outages, reject older data and drop removed symbols', () => {
@@ -72,7 +131,7 @@ test('stock API validates symbols, coalesces overlapping requests and isolates p
   const [first, overlap] = await Promise.all([fetch(`${base}?symbols=AAPL,BAD`).then(r => r.json()), fetch(`${base}?symbols=AAPL`).then(r => r.json())]);
   assert.equal(batches.length, 1); assert.equal(first.quotes.length, 1);
   assert.deepEqual(overlap.errors, []); assert.deepEqual(first.errors, ['BAD 暂无演示数据']);
-  for (const query of ['', '?symbols=', '?symbols=0700.HK', '?symbols=AAPL%2Fsecret', '?symbols=AAPL&symbols=MSFT', `?symbols=${Array(21).fill('AAPL').join(',')}`]) {
+  for (const query of ['', '?symbols=', '?symbols=00000.HK', '?symbols=AAPL%2Fsecret', '?symbols=AAPL&symbols=MSFT', `?symbols=${Array(21).fill('AAPL').join(',')}`]) {
     assert.equal((await fetch(`${base}${query}`)).status, 400);
   }
   assert.equal((await fetch(`${base}?symbols=AAPL`, { method: 'POST' })).status, 405);

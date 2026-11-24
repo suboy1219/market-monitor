@@ -10,6 +10,7 @@ export interface IndexDef {
   description: string;
 }
 
+export const DEFAULT_INDEX_KEYS = ['vix', 'cnnfg', 'ndx', 'btc', 'btcfg', 'gold', 'dxy', 'oil', 'ust30', 'hkdcny', 'usdtrmb', 'usdcrmb'] as const;
 export const INDEX_CATALOG: readonly IndexDef[] = [
   { key: 'vix', name: '恐慌指数 VIX', shortName: 'VIX', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '', description: 'Cboe VIX 现货指数，不使用波动率期货替代。' },
   { key: 'cnnfg', name: 'CNN 恐惧贪婪', shortName: 'CNN F&G', kind: 'score', decimals: 1, changeUnit: 'points', valueUnit: '', description: 'CNN 美股七项综合情绪分，0–100；变化按分数点。' },
@@ -23,6 +24,12 @@ export const INDEX_CATALOG: readonly IndexDef[] = [
   { key: 'hkdcny', name: 'HKD/CNY', shortName: 'HKDCNY', kind: 'fx', decimals: 4, changeUnit: 'percent', valueUnit: 'CNY', description: '1 港币兑换人民币的市场汇率；来源可能为离岸 CNH。' },
   { key: 'usdtrmb', name: 'USDT/RMB', shortName: 'USDTRMB', kind: 'fx', decimals: 4, changeUnit: 'percent', valueUnit: 'CNY', description: 'USDT 自身的人民币市场价，不使用 USD/CNY 冒充。' },
   { key: 'usdcrmb', name: 'USDC/RMB', shortName: 'USDCRMB', kind: 'fx', decimals: 4, changeUnit: 'percent', valueUnit: 'CNY', description: 'USDC 自身的人民币市场价，不使用 USD/CNY 冒充。' },
+  { key: 'hsi', name: '恒生指数', shortName: '恒生', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '点', description: '香港恒生现货指数 HSI，点数计价，不是期货或 ETF。' },
+  { key: 'hstech', name: '恒生科技指数', shortName: '恒生科技', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '点', description: '香港恒生科技现货指数 HSTECH，不是科技 ETF。' },
+  { key: 'hscei', name: '恒生中国企业指数', shortName: '国企指数', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '点', description: '香港恒生中国企业现货指数 HSCEI。' },
+  { key: 'sp500', name: '标普 500 指数', shortName: '标普500', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '点', description: 'S&P 500 现货指数，不是 ES 期货。' },
+  { key: 'dji', name: '道琼斯工业指数', shortName: '道琼斯', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '点', description: 'Dow Jones Industrial Average 现货指数。' },
+  { key: 'ixic', name: '纳斯达克综合指数', shortName: '纳指综合', kind: 'index', decimals: 2, changeUnit: 'percent', valueUnit: '点', description: 'NASDAQ Composite 现货指数，与纳斯达克 100 及 NQ 期货不同。' },
 ];
 
 export interface IndexQuote {
@@ -76,7 +83,7 @@ export function mergeQuotes(previous: QuoteMap, quotes: readonly IndexQuote[]): 
   return result;
 }
 export function normalizeEnabled(value: unknown): string[] {
-  if (!Array.isArray(value)) return INDEX_CATALOG.map(d => d.key);
+  if (!Array.isArray(value)) return [...DEFAULT_INDEX_KEYS];
   return INDEX_CATALOG.filter(d => value.includes(d.key)).map(d => d.key);
 }
 export function staleAfterMs(everySec = 60): number { return Math.max(180_000, everySec * 3000); }

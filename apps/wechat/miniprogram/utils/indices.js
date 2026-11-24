@@ -1,7 +1,7 @@
 const core = require('../shared/index.js');
 
 // WeChat has its own display catalog. Other clients keep the complete shared catalog.
-const supported = new Set(['vix', 'cnnfg', 'ndx', 'gold', 'dxy', 'oil', 'ust30', 'hkdcny']);
+const supported = new Set(['vix', 'cnnfg', 'ndx', 'gold', 'dxy', 'oil', 'ust30', 'hkdcny', 'hsi', 'hstech', 'hscei', 'sp500', 'dji', 'ixic']);
 const INDEX_CATALOG = core.INDEX_CATALOG.filter(item => supported.has(item.key));
 
 function normalizeIndexWatchlist(value) {

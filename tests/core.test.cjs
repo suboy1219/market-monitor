@@ -4,9 +4,17 @@ const core = require('../packages/core/dist');
 const now = 1800000000000;
 const sample = { key: 'vix', last: 18.5, change: 0.3, pct: 1.65, ts: now, source: 'test' };
 
-test('migration preserves twelve unique instruments and futures identity', () => {
-  assert.equal(core.INDEX_CATALOG.length, 12);
-  assert.equal(new Set(core.INDEX_CATALOG.map(d => d.key)).size, 12);
+test('catalog expands optional instruments while preserving twelve defaults and futures identity', () => {
+  assert.equal(core.INDEX_CATALOG.length, 18);
+  assert.equal(new Set(core.INDEX_CATALOG.map(d => d.key)).size, 18);
+  assert.equal(core.normalizeIndexWatchlist(undefined).length, 12);
+  const defaults = core.normalizeIndexWatchlist(undefined).map(item => item.key);
+  for (const key of ['hsi', 'hstech', 'hscei', 'sp500', 'dji', 'ixic']) {
+    const def = core.INDEX_CATALOG.find(item => item.key === key);
+    assert.equal(def.kind, 'index'); assert.equal(def.valueUnit, '点');
+    assert.ok(!defaults.includes(key));
+    assert.equal(core.saveIndexTarget([], null, key)[0].key, key);
+  }
   const nq = core.INDEX_CATALOG.find(d => d.key === 'ndx');
   assert.equal(nq.kind, 'future'); assert.match(nq.name, /期货/);
 });

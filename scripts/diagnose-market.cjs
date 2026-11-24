@@ -1,10 +1,10 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { INDEX_CATALOG, isStale, parseSnapshot, parseStockSnapshot } = require('../packages/core/dist');
+const { INDEX_CATALOG, isStale, parseSnapshot, parseStockSnapshot, stockIdentity } = require('../packages/core/dist');
 const { fetchProvider } = require('../services/market-api/dist/providers');
 const { fetchStockProvider } = require('../services/market-api/dist/stocks');
 
-const STOCKS = ['AAPL', 'MSFT', 'NVDA'];
+const STOCKS = ['AAPL', 'MSFT', 'NVDA', '0700.HK', '9988.HK'];
 
 async function diagnoseMarket({
   indices = () => fetchProvider({ MARKET_PROVIDER: 'development' }),
@@ -16,7 +16,7 @@ async function diagnoseMarket({
   catch { indexResult = { quotes: [], errors: ['指数行情源请求失败'] }; }
   // Keep this after index collection to avoid adding concurrent Yahoo fallback traffic.
   try { stockResult = await stocks(STOCKS); }
-  catch { stockResult = { quotes: [], errors: ['美股行情源请求失败'] }; }
+  catch { stockResult = { quotes: [], errors: ['个股行情源请求失败'] }; }
   if (indexResult.demo || stockResult.demo) throw new Error('真实行情诊断不接受演示数据');
   const now = Date.now();
   const indexQuotes = parseSnapshot({ ok: true, ...indexResult }, now).quotes;
@@ -32,8 +32,8 @@ async function diagnoseMarket({
     kind: def.kind, valueUnit: def.valueUnit, changeUnit: def.changeUnit,
   }));
   const stockRows = STOCKS.map(symbol => ({
-    ...row(`US:${symbol}`, symbol, stockQuotes.find(q => q.symbol === symbol), stockResult.everySec),
-    market: 'US', valueUnit: 'USD', changeUnit: 'percent',
+    ...row(stockIdentity(symbol).key, symbol, stockQuotes.find(q => q.symbol === symbol), stockResult.everySec),
+    market: stockIdentity(symbol).market, valueUnit: stockIdentity(symbol).currency, changeUnit: 'percent',
   }));
   const summary = rows => ({
     expected: rows.length, available: rows.filter(r => r.status !== 'missing').length,

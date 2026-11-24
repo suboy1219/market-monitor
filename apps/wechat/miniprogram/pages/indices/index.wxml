@@ -1,7 +1,7 @@
 <view class="page">
   <view class="header"><view><text class="eyebrow">MARKET MONITOR</text><view class="title">指数监控</view></view><button class="button" bindtap="toggleSettings">设置</button></view>
   <view class="subtitle">全球市场，一屏关注</view>
-  <view class="toolbar"><text>指数</text><text bindtap="openStocks">美股自选</text></view>
+  <view class="toolbar"><text>指数</text><text bindtap="openStocks">股票自选</text></view>
   <view class="summary"><view class="selected">已关注 {{selected}} / {{total}}</view><view class="muted">前台每 {{everySec}} 秒更新</view></view>
   <view class="toolbar"><text>监控标的</text><text bindtap="openIndexEditor">添加标的</text></view>
   <view wx:if="{{editor}}" class="settings"><view>{{editingKey ? '编辑指数标的' : '添加指数标的'}}</view><view class="choices"><text wx:for="{{choices}}" wx:key="key" class="choice {{targetKey === item.key ? 'chosen' : ''}}" data-key="{{item.key}}" bindtap="chooseTarget">{{item.name}}</text></view><view wx:if="{{!choices.length}}" class="muted">支持的行情标的已全部添加。</view><input value="{{alias}}" bindinput="inputAlias" maxlength="40" placeholder="显示名称（可选，留空使用原名称）" /><view class="toolbar"><text bindtap="cancelEditor">取消</text><text bindtap="saveTarget">保存标的</text></view></view>

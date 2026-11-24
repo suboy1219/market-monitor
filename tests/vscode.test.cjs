@@ -36,7 +36,7 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   const context = {
     module: { exports: {} }, exports: {}, require(name) { assert.equal(name, 'vscode'); return vscode; },
     fetch: async url => { lastRequest = url; return { ok: true, json: async () => ({ ok: true, demo: true, quotes: url.includes('/v1/stocks?')
-      ? [{ key: url.includes('MSFT') ? 'US:MSFT' : 'US:AAPL', symbol: url.includes('MSFT') ? 'MSFT' : 'AAPL', name: url.includes('MSFT') ? 'Microsoft' : 'Apple', market: 'US', currency: 'USD', last: url.includes('MSFT') ? 300 : 200, changePct: 1, ts: Date.now(), source: 'fixture' }]
+      ? new URL(url).searchParams.get('symbols').split(',').map(symbol => ({ key: `${symbol.endsWith('.HK') ? 'HK' : 'US'}:${symbol}`, symbol, name: symbol === 'AAPL' ? 'Apple' : symbol === 'MSFT' ? 'Microsoft' : '腾讯控股', market: symbol.endsWith('.HK') ? 'HK' : 'US', currency: symbol.endsWith('.HK') ? 'HKD' : 'USD', last: symbol === 'MSFT' ? 300 : 200, changePct: 1, ts: Date.now(), source: 'fixture' }))
       : [{ key: 'vix', last: 18.5, pct: 1, ts: Date.now(), source: 'fixture' }] }) }; },
     AbortController, setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => { cleared = true; },
   };
@@ -54,7 +54,7 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   for (const callback of configCallbacks) callback({ affectsConfiguration: () => true });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(lastRequest, 'http://localhost:8788/v1/indices');
-  assert.equal(trees.get('marketMonitor.stocks').getChildren()[0].label, '添加美股自选');
+  assert.equal(trees.get('marketMonitor.stocks').getChildren()[0].label, '添加股票自选');
   await commands.get('marketMonitor.stocks.add')();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(state.get('stocks.watchlist')[0], 'AAPL');
@@ -71,8 +71,15 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   picks.push(['MSFT']);
   await commands.get('marketMonitor.stocks.remove')();
   assert.equal(state.get('stocks.watchlist').length, 0);
-  assert.equal(trees.get('marketMonitor.stocks').getChildren()[0].label, '添加美股自选');
+  assert.equal(trees.get('marketMonitor.stocks').getChildren()[0].label, '添加股票自选');
   await commands.get('marketMonitor.indices.remove')({ id: 'gold' });
+  picks.push('0700.HK'); await commands.get('marketMonitor.stocks.add')();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.get('stocks.watchlist')[0], '0700.HK');
+  assert.match(trees.get('marketMonitor.stocks').getChildren()[1].label, /0700\.HK  200\.000 HKD/);
+  assert.match(trees.get('marketMonitor.stocks').getChildren()[1].tooltip, /HK · HKD/);
+  picks.push(''); inputs.push('brk.b'); await commands.get('marketMonitor.stocks.add')();
+  assert.equal(state.get('stocks.watchlist')[1], 'BRK-B');
   picks.push('gold'); inputs.push('我的黄金');
   await commands.get('marketMonitor.indices.edit')({ id: 'vix' });
   const gold = provider.rows.find(row => row.key === 'gold');

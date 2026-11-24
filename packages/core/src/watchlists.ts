@@ -1,4 +1,4 @@
-import { buildRows, INDEX_CATALOG, QuoteMap } from './index';
+import { buildRows, DEFAULT_INDEX_KEYS, INDEX_CATALOG, QuoteMap } from './index';
 import { addStock, normalizeStockSymbol, normalizeStockWatchlist } from './stocks';
 
 export interface IndexWatchItem { key: string; alias: string }
@@ -14,7 +14,7 @@ function savedAlias(value: unknown): string {
   try { return validateDisplayName(value); } catch { return ''; }
 }
 export function normalizeIndexWatchlist(value: unknown): IndexWatchItem[] {
-  if (!Array.isArray(value)) return INDEX_CATALOG.map(def => ({ key: def.key, alias: '' }));
+  if (!Array.isArray(value)) return DEFAULT_INDEX_KEYS.map(key => ({ key, alias: '' }));
   const result: IndexWatchItem[] = [];
   for (const item of value) {
     const key = typeof item === 'string' ? item : item?.key;

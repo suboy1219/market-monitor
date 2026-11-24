@@ -51,6 +51,14 @@ export function parseSinaQuotes(text: string): IndexQuote[] {
     try { rows.push(quote(key, fields[price], fields[ref], `Sina ${code} · 源时间 UTC+8`, chinaTimestamp(fields[date], fields[time]))); }
     catch { /* Missing source times stay missing instead of becoming receipt times. */ }
   }
+  for (const [key, code] of [['hsi', 'HSI'], ['hstech', 'HSTECH'], ['hscei', 'HSCEI']]) {
+    const match = text.match(new RegExp(`hq_str_rt_hk${code}="([^"]+)"`));
+    if (!match) continue;
+    const fields = match[1].split(',');
+    if (fields[0] !== code) continue;
+    try { rows.push(quote(key, fields[6], fields[3], `Sina ${code} · 现货指数 · 源时间 UTC+8`, chinaTimestamp(fields[17]?.replace(/\//g, '-'), fields[18]))); }
+    catch { /* Never replace a missing market timestamp with the fetch time. */ }
+  }
   return rows;
 }
 
@@ -62,7 +70,7 @@ async function tencent(): Promise<IndexQuote[]> {
   return parseTencentQuotes(await response.text());
 }
 async function sina(): Promise<IndexQuote[]> {
-  const response = await fetch('https://hq.sinajs.cn/list=hf_NQ,DINIW,fx_shkdcnh', {
+  const response = await fetch('https://hq.sinajs.cn/list=hf_NQ,DINIW,fx_shkdcnh,rt_hkHSI,rt_hkHSCEI,rt_hkHSTECH', {
     headers: { Referer: 'https://finance.sina.com.cn' }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return parseSinaQuotes(await response.text());
@@ -102,6 +110,7 @@ async function yahoo(key: string, symbol: string): Promise<IndexQuote> {
     throw error;
   }
   const meta = data.chart?.result?.[0]?.meta;
+  if (meta?.symbol !== symbol) throw new Error('market identity mismatch');
   const stamp = number(meta?.regularMarketTime);
   if (!stamp) throw new Error('missing market timestamp');
   return quote(key, meta?.regularMarketPrice, meta?.chartPreviousClose, `Yahoo ${symbol}`, stamp * 1000);
@@ -110,7 +119,7 @@ async function yahoo(key: string, symbol: string): Promise<IndexQuote> {
 export async function fetchProvider(env: NodeJS.ProcessEnv = process.env): Promise<ProviderResult> {
   const mode = env.MARKET_PROVIDER || 'development';
   if (mode === 'demo') {
-    const values = [18.2, 47, 23450, 95000, 52, 2750, 103.25, 69.4, 4.75, 0.9258, 7.2058, 7.2041];
+    const values = [18.2, 47, 23450, 95000, 52, 2750, 103.25, 69.4, 4.75, 0.9258, 7.2058, 7.2041, 24000, 5200, 8700, 6000, 44000, 19500];
     return { demo: true, everySec: 60, errors: [], quotes: INDEX_CATALOG.map((def, i) => ({
       key: def.key, last: values[i], change: null, changePct: i % 2 ? -0.42 : 0.63, ts: Date.now(), source: '演示数据 · 非真实行情' })) };
   }
@@ -133,7 +142,7 @@ export async function fetchProvider(env: NodeJS.ProcessEnv = process.env): Promi
     } catch { errors.push(name); }
   }));
   // Yahoo is a serial fallback; avoid the source-wide 429 caused by parallel requests.
-  const fallback: Record<string, string> = { vix: '^VIX', ust30: '^TYX', ndx: 'NQ=F', gold: 'GC=F', oil: 'CL=F', dxy: 'DX-Y.NYB', hkdcny: 'HKDCNY=X' };
+  const fallback: Record<string, string> = { vix: '^VIX', ust30: '^TYX', ndx: 'NQ=F', gold: 'GC=F', oil: 'CL=F', dxy: 'DX-Y.NYB', hkdcny: 'HKDCNY=X', hsi: '^HSI', hscei: '^HSCE', sp500: '^GSPC', dji: '^DJI', ixic: '^IXIC' };
   for (const [key, symbol] of Object.entries(fallback)) {
     if (quotes.some(q => q.key === key)) continue;
     try { quotes.push(await yahoo(key, symbol)); } catch { errors.push(`yahoo:${key}`); }

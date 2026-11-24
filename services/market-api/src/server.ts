@@ -1,5 +1,5 @@
 import { createServer, Server } from 'node:http';
-import { INDEX_CATALOG, MAX_STOCKS, mergeQuotes, normalizeStockSymbol, parseStockSnapshot, QuoteMap, StockQuoteMap } from '@market-monitor/core';
+import { INDEX_CATALOG, MAX_STOCKS, mergeQuotes, normalizeStockSymbol, stockIdentity, parseStockSnapshot, QuoteMap, StockQuoteMap } from '@market-monitor/core';
 import { fetchProvider, ProviderResult } from './providers';
 import { fetchStockProvider, StockProvider } from './stocks';
 
@@ -20,7 +20,7 @@ export function createMarketServer(provider: () => Promise<ProviderResult> = fet
           const validated = parseStockSnapshot({ ok: true, ...result }, due);
           if (result.demo !== stockDemo) { stockQuotes = {}; stockErrors.clear(); stockDemo = result.demo; }
           for (const symbol of due) {
-            const key = `US:${symbol}`, quote = validated.quotes.find(row => row.symbol === symbol);
+            const key = stockIdentity(symbol).key, quote = validated.quotes.find(row => row.symbol === symbol);
             if (quote && (!stockQuotes[key] || quote.ts >= stockQuotes[key].ts)) stockQuotes[key] = quote;
             const symbolErrors = validated.errors.filter(message => message.startsWith(`${symbol} `));
             stockErrors.set(symbol, symbolErrors.length ? symbolErrors : quote ? [] : [`${symbol} 暂无报价，请稍后刷新`]);
@@ -32,7 +32,7 @@ export function createMarketServer(provider: () => Promise<ProviderResult> = fet
           // Bound local cache growth when users try many different symbols.
           for (const symbol of stockAttempts.keys()) {
             if (stockAttempts.size <= 200) break;
-            if (!stockPending.has(symbol)) { stockAttempts.delete(symbol); stockErrors.delete(symbol); delete stockQuotes[`US:${symbol}`]; }
+            if (!stockPending.has(symbol)) { stockAttempts.delete(symbol); stockErrors.delete(symbol); delete stockQuotes[stockIdentity(symbol).key]; }
           }
         }
       });
@@ -69,10 +69,10 @@ export function createMarketServer(provider: () => Promise<ProviderResult> = fet
         const inputs = (requestUrl.searchParams.get('symbols') || '').split(',');
         if (!inputs.length || inputs.length > MAX_STOCKS || requestUrl.searchParams.getAll('symbols').length !== 1) throw new Error('invalid symbols');
         symbols = [...new Set(inputs.map(normalizeStockSymbol))];
-      } catch { res.writeHead(400); res.end(JSON.stringify({ error: '请输入 1–20 个有效美股代码，例如 AAPL,MSFT' })); return; }
-      const cold = symbols.some(symbol => !stockQuotes[`US:${symbol}`]);
+      } catch { res.writeHead(400); res.end(JSON.stringify({ error: '请输入 1–20 个有效美股或港股代码，例如 AAPL,0700.HK' })); return; }
+      const cold = symbols.some(symbol => !stockQuotes[stockIdentity(symbol).key]);
       if (cold) await refreshStocks(symbols); else void refreshStocks(symbols);
-      const available = symbols.map(symbol => stockQuotes[`US:${symbol}`]).filter(Boolean);
+      const available = symbols.map(symbol => stockQuotes[stockIdentity(symbol).key]).filter(Boolean);
       // Empty or partial results still carry per-symbol errors; clients retain original timestamps.
       res.end(JSON.stringify({ ok: true, schemaVersion: 1, quotes: available, everySec: 60, demo: stockDemo,
         errors: [...new Set(symbols.flatMap(symbol => stockErrors.get(symbol) || []))] }));

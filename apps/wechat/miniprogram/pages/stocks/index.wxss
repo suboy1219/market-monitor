@@ -1,3 +1,12 @@
 @import "../indices/index.wxss";
 .stock-header { display: flex; justify-content: space-between; align-items: center; }
 .remove { color: #91a4b7; font-size: 26rpx; padding: 16rpx; }
+.presets { margin-top: 24rpx; border: 1rpx solid #24384a; border-radius: 16rpx; overflow: hidden; }
+.preset-toggle { color: #67d6c0; background: transparent; font-size: 28rpx; text-align: left; }
+.preset-toggle::after, .preset-tab::after, .preset-item::after { border: none; }
+.preset-tabs { display: flex; gap: 16rpx; padding: 16rpx; }
+.preset-tab { flex: 1; margin: 0; font-size: 26rpx; color: #67d6c0; background: #14212d; border: 1rpx solid #24384a; }
+.preset-tab.active { border-color: #67d6c0; }
+.preset-grid { display: flex; flex-wrap: wrap; gap: 16rpx; padding: 0 16rpx 16rpx; }
+.preset-item { width: calc(50% - 8rpx); margin: 0; padding: 16rpx; text-align: left; font-size: 26rpx; line-height: 1.6; color: #ecf3f9; background: #14212d; }
+.preset-item[disabled] { color: #91a4b7; background: #14212d; opacity: 0.5; }

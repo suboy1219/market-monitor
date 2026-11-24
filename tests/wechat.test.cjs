@@ -44,7 +44,7 @@ test('WeChat excludes virtual currencies from restored preferences, cache, incom
   ]);
   const { page } = pageHarness('indices', storage, payload);
   page.onLoad();
-  assert.equal(page.data.total, 8); assert.equal(page.data.selected, 8);
+  assert.equal(page.data.total, 14); assert.equal(page.data.selected, 14);
   assert.equal(page.data.rows[0].name, '我的恐慌');
   const assertFiltered = () => {
     for (const key of hidden) {
@@ -59,10 +59,10 @@ test('WeChat excludes virtual currencies from restored preferences, cache, incom
   assertFiltered();
   page.visible = true; await page.refresh(); assertFiltered();
   page.toggleIndex({ currentTarget: { dataset: { key: 'btc' } } });
-  assert.equal(page.data.selected, 8);
+  assert.equal(page.data.selected, 14);
   for (const item of [...page.watchlist]) page.deleteTarget({ currentTarget: { dataset: { key: item.key } } });
   page.openIndexEditor({ currentTarget: { dataset: {} } });
-  assert.equal(page.data.choices.length, 8);
+  assert.equal(page.data.choices.length, 14);
   assert.ok(page.data.choices.every(choice => !hidden.includes(choice.key)));
   page.chooseTarget({ currentTarget: { dataset: { key: 'btc' } } }); page.saveTarget();
   assert.match(page.data.manageError, /微信支持的行情目录/); assert.equal(page.data.total, 0);
@@ -79,8 +79,8 @@ test('WeChat excludes virtual currencies from restored preferences, cache, incom
   assert.equal(Object.keys(hiddenOnly.quotes).length, 0); assert.equal(hiddenStorage.get(cacheKey).quotes.length, 0);
   assert.match(hiddenOnly.data.error, /未返回有效报价/);
   hiddenOnly.onHide();
-  // The full core used by Android/browser/VS Code still contains all twelve instruments.
-  assert.equal(shared.INDEX_CATALOG.length, 12);
+  // The full core used by Android/browser/VS Code still contains all eighteen instruments.
+  assert.equal(shared.INDEX_CATALOG.length, 18);
   assert.ok(hidden.every(key => shared.normalizeIndexWatchlist(undefined).some(item => item.key === key)));
   page.onHide();
 });
@@ -101,6 +101,32 @@ test('mini program index management edits names, replaces instruments, deletes a
   restored.openIndexEditor({ currentTarget: { dataset: {} } });
   restored.chooseTarget({ currentTarget: { dataset: { key: 'ndx' } } }); restored.saveTarget();
   assert.equal(restored.data.rows[0].kind, 'future'); assert.equal(restored.data.selected, 1);
+});
+
+test('WeChat offers HK indices as opt-in additions and restores HK stock presets with HKD quotes', async () => {
+  const indices = pageHarness().page; indices.onLoad();
+  assert.equal(indices.data.total, 8);
+  indices.openIndexEditor({ currentTarget: { dataset: {} } });
+  assert.equal(indices.data.choices.length, 6);
+  assert.ok(indices.data.choices.some(item => item.key === 'hstech'));
+  indices.chooseTarget({ currentTarget: { dataset: { key: 'hstech' } } }); indices.saveTarget();
+  assert.equal(indices.data.total, 9); assert.equal(indices.data.selected, 9);
+  assert.equal(indices.data.rows.find(item => item.key === 'hstech').valueUnit, '点');
+  const ts = Date.now() - 600000;
+  const payload = { ok: true, quotes: [{ key: 'HK:0700.HK', symbol: '0700.HK', market: 'HK', currency: 'HKD', name: '腾讯控股', last: 400, ts, source: 'fixture' }] };
+  const { page, storage } = pageHarness('stocks', new Map(), payload); page.onLoad(); page.visible = true;
+  page.togglePresets(); page.selectPresetMarket({ currentTarget: { dataset: { market: 'HK' } } });
+  assert.equal(page.data.presets.length, 10); assert.ok(page.data.presets.every(item => item.currency === 'HKD'));
+  page.addStock({ currentTarget: { dataset: { symbol: '0700.HK' } } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.rows[0].priceText, '400.000'); assert.equal(page.data.rows[0].currency, 'HKD');
+  assert.equal(page.data.presets.find(item => item.symbol === '0700.HK').added, true);
+  page.inputSymbol({ detail: { value: '00700' } }); page.addStock({ currentTarget: { dataset: {} } });
+  assert.match(page.data.error, /已在自选/);
+  const restored = pageHarness('stocks', storage).page; restored.onLoad();
+  assert.equal(restored.symbols[0], '0700.HK'); assert.equal(restored.quotes['HK:0700.HK'].ts, ts);
+  assert.equal(restored.data.rows[0].market, 'HK');
+  page.onHide();
 });
 
 test('mini program stock edits persist aliases and ignore a late response for the previous symbol', async () => {

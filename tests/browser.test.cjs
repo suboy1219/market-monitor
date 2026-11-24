@@ -18,7 +18,7 @@ test('browser preview serves the shared app and same-origin demo API without exp
   assert.match(bundle.headers.get('content-type'), /javascript/);
   const snapshot = await fetch(`${base}/v1/indices`).then(r => r.json());
   assert.equal(snapshot.demo, true);
-  assert.equal(snapshot.quotes.length, 12);
+  assert.equal(snapshot.quotes.length, 18);
   assert.ok(snapshot.quotes.every(q => q.ts > 0));
   const stocks = await fetch(`${base}/v1/stocks?symbols=AAPL,MSFT`).then(r => r.json());
   assert.equal(stocks.demo, true); assert.equal(stocks.quotes.length, 2);

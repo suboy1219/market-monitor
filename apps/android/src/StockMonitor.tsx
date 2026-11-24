@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { buildStockRows, fetchStockSnapshot, MAX_STOCKS, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, STOCK_EXAMPLES, StockAliases, StockQuoteMap } from '@market-monitor/core';
+import { buildStockRows, fetchStockSnapshot, MAX_STOCKS, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, STOCK_CATALOG, STOCK_EXAMPLES, StockAliases, StockMarket, StockQuoteMap } from '@market-monitor/core';
 import { ThemeColors, useThemeColors } from './theme';
 
 const PREFS = 'market-monitor:stocks:watchlist:v1', CACHE = 'market-monitor:stocks:snapshot:v1';
@@ -15,6 +15,7 @@ export default function StockMonitor({ url, compact = false, onEditStart }: { ur
   const [loading, setLoading] = useState(false), [everySec, setEverySec] = useState(60);
   const [demo, setDemo] = useState(false), [error, setError] = useState(''), [inputError, setInputError] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [presetsOpen, setPresetsOpen] = useState(false), [presetMarket, setPresetMarket] = useState<StockMarket>('US');
   const quotesRef = useRef<StockQuoteMap>({}), mode = useRef(false), generation = useRef(0);
   const request = useRef<AbortController | null>(null), activeUrl = useRef(url);
   useEffect(() => {
@@ -93,27 +94,40 @@ export default function StockMonitor({ url, compact = false, onEditStart }: { ur
   };
   const rows = buildStockRows(quotes, symbols, everySec, now, aliases);
   return <View>
-    <View style={s.summary}><Text style={s.summaryTitle}>美股自选 · {symbols.length} / {MAX_STOCKS}</Text><Text style={s.meta}>美元计价 · 常规交易时段报价 · 每 {everySec} 秒刷新</Text></View>
+    <View style={s.summary}><Text style={s.summaryTitle}>个股自选 · {symbols.length} / {MAX_STOCKS}</Text><Text style={s.meta}>美股 USD · 港股 HKD · 每 {everySec} 秒刷新</Text></View>
     <View style={s.addPanel}>
       <Text style={s.label}>{editing ? `编辑 ${editing}` : '添加个股'}</Text>
-      <View style={s.inputRow}><TextInput accessibilityLabel="美股代码" placeholder="输入代码，如 AAPL、BRK.B" placeholderTextColor={c.muted} style={s.input} value={input} onChangeText={value => { setInput(value); setInputError(''); }} autoCapitalize="characters" autoCorrect={false} maxLength={12} onSubmitEditing={() => add()} returnKeyType="done" /><Pressable accessibilityRole="button" accessibilityLabel={editing ? '保存美股' : '添加美股'} disabled={!ready} onPress={() => add()} style={s.button}><Text style={s.buttonText}>{editing ? '保存' : '添加'}</Text></Pressable>{!!editing && <Pressable accessibilityRole="button" onPress={cancel} style={s.button}><Text style={s.buttonText}>取消</Text></Pressable>}</View>
+      <View style={s.inputRow}><TextInput accessibilityLabel="股票代码" placeholder="如 AAPL、0700.HK" placeholderTextColor={c.muted} style={s.input} value={input} onChangeText={value => { setInput(value); setInputError(''); }} autoCapitalize="characters" autoCorrect={false} maxLength={12} onSubmitEditing={() => add()} returnKeyType="done" /><Pressable accessibilityRole="button" accessibilityLabel={editing ? '保存股票' : '添加股票'} disabled={!ready} onPress={() => add()} style={s.button}><Text style={s.buttonText}>{editing ? '保存' : '添加'}</Text></Pressable>{!!editing && <Pressable accessibilityRole="button" onPress={cancel} style={s.button}><Text style={s.buttonText}>取消</Text></Pressable>}</View>
       <TextInput accessibilityLabel="个股显示名称" placeholder="显示名称（可选，留空使用原名称）" placeholderTextColor={c.muted} style={s.input} value={alias} onChangeText={setAlias} maxLength={40} />
       {!!inputError && <Text accessibilityRole="alert" style={s.warning}>{inputError}</Text>}
       {!symbols.length && <View style={s.examples}><Text style={s.meta}>试用代码</Text>{STOCK_EXAMPLES.map(symbol => <Pressable key={symbol} accessibilityRole="button" disabled={!ready} onPress={() => add(symbol)} style={s.example}><Text style={s.buttonText}>{symbol}</Text></Pressable>)}</View>}
+      {!editing && <View style={s.presetPanel}>
+        <Pressable accessibilityRole="button" accessibilityLabel={presetsOpen ? '收起备选标的' : '备选标的 · 美股 / 港股'} aria-expanded={presetsOpen} onPress={() => setPresetsOpen(!presetsOpen)} style={s.presetToggle}><Text style={s.buttonText}>{presetsOpen ? '收起备选标的' : '备选标的 · 美股 / 港股'}</Text><Text style={s.meta}>{presetsOpen ? '−' : '+'}</Text></Pressable>
+        {presetsOpen && <>
+          <View style={s.marketTabs}>{(['US', 'HK'] as const).map(market => <Pressable key={market} accessibilityRole="radio" accessibilityLabel={market === 'US' ? '美股备选' : '港股备选'} aria-checked={presetMarket === market} onPress={() => setPresetMarket(market)} style={[s.marketTab, presetMarket === market && s.activeMarket]}><Text style={s.buttonText}>{market === 'US' ? '美股 · USD' : '港股 · HKD'}</Text></Pressable>)}</View>
+          <View style={s.presetGrid}>{STOCK_CATALOG.filter(item => item.market === presetMarket).map(item => {
+            const added = symbols.includes(item.symbol), disabled = !ready || added || symbols.length >= MAX_STOCKS;
+            return <Pressable key={item.symbol} accessibilityRole="button" accessibilityLabel={`添加备选 ${item.name} ${item.symbol}`} disabled={disabled} onPress={() => add(item.symbol)} style={[s.preset, disabled && s.disabled]}><Text style={s.presetName}>{item.name}</Text><Text style={s.meta}>{item.symbol}{added ? ' · 已添加' : '  +'}</Text></Pressable>;
+          })}</View>
+        </>}
+      </View>}
     </View>
     {demo && !!symbols.length && <Text style={s.warning}>演示模式 · 当前数值不是实际行情</Text>}
     {!!error && <Text accessibilityRole="alert" style={s.warning}>{error}。已有报价保留原时间。</Text>}
     <View style={s.toolbar}><Text style={s.meta}>自选股票</Text><Pressable accessibilityRole="button" disabled={loading || !symbols.length} onPress={() => void refresh()}><Text style={[s.buttonText, (!symbols.length || loading) && s.disabled]}>{loading ? '更新中…' : '刷新行情'}</Text></Pressable></View>
-    {ready && !rows.length && <View style={s.empty}><Text style={s.label}>还没有关注的美股</Text><Text style={s.emptyText}>输入股票代码添加自选，报价、涨跌和数据时间会显示在这里。</Text></View>}
+    {ready && !rows.length && <View style={s.empty}><Text style={s.label}>还没有关注的股票</Text><Text style={s.emptyText}>输入股票代码，或从备选标的中添加，报价、涨跌和数据时间会显示在这里。</Text></View>}
     {rows.map(row => <View key={row.key} testID={`stock-card-${row.symbol}`} style={[s.card, compact && s.compactCard, row.stale && s.stale]}>
-      <View style={s.cardHeader}><View style={s.flex}><Text style={[s.symbol, compact && s.compactSymbol]}>{row.symbol}<Text style={s.market}>  US · USD</Text></Text><Text style={[s.company, compact && s.compactCompany]}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`编辑 ${row.symbol}`} onPress={() => { setEditing(row.symbol); setInput(row.symbol); setAlias(aliases[row.symbol] || ''); setInputError(''); onEditStart?.(); }} style={s.remove}><Text style={s.buttonText}>编辑</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} onPress={() => remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
-      <View style={[s.values, compact && s.compactValues, row.stale && s.disabled]}><Text style={[s.price, compact && s.compactPrice]}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, compact && s.compactChange, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={[s.meta, compact && s.compactMeta]}>{row.absoluteChangeText} USD</Text></View></View>
+      <View style={s.cardHeader}><View style={s.flex}><Text style={[s.symbol, compact && s.compactSymbol]}>{row.symbol}<Text style={s.market}>  {row.market} · {row.currency}</Text></Text><Text style={[s.company, compact && s.compactCompany]}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`编辑 ${row.symbol}`} onPress={() => { setEditing(row.symbol); setInput(row.symbol); setAlias(aliases[row.symbol] || ''); setInputError(''); onEditStart?.(); }} style={s.remove}><Text style={s.buttonText}>编辑</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} onPress={() => remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
+      <View style={[s.values, compact && s.compactValues, row.stale && s.disabled]}><Text style={[s.price, compact && s.compactPrice]}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, compact && s.compactChange, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={[s.meta, compact && s.compactMeta]}>{row.absoluteChangeText} {row.currency}</Text></View></View>
       <Text style={[s.meta, compact && s.compactMeta]}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}{row.source ? ` · ${row.source}` : ''}</Text>
     </View>)}
     <Text style={s.footer}>涨红跌绿 · 自选保存在本机 · 盘前盘后不混入常规报价</Text>
   </View>;
 }
 const createStyles = (c: ThemeColors) => StyleSheet.create({
+  presetPanel: { borderWidth: 1, borderColor: c.line, borderRadius: 10, overflow: 'hidden' }, presetToggle: { padding: 12, flexDirection: 'row', justifyContent: 'space-between' },
+  marketTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, paddingBottom: 10 }, marketTab: { padding: 10, borderRadius: 8, borderWidth: 1, borderColor: c.line }, activeMarket: { backgroundColor: c.line, borderColor: c.brand },
+  presetGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 10, paddingTop: 0, gap: 8 }, preset: { flexGrow: 1, flexBasis: '45%', padding: 10, borderRadius: 8, backgroundColor: c.panel }, presetName: { color: c.text, fontSize: 14, marginBottom: 3 },
   summary: { padding: 16, borderRadius: 12, backgroundColor: c.panel, gap: 8 }, summaryTitle: { color: c.brand, fontSize: 18, fontWeight: '600' },
   meta: { color: c.muted, fontSize: 12, lineHeight: 19 }, addPanel: { marginTop: 18, gap: 10 }, label: { color: c.text, fontSize: 16, fontWeight: '600' },
   inputRow: { flexDirection: 'row', gap: 8 }, input: { flex: 1, minWidth: 0, color: c.text, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 12, fontSize: 14 },

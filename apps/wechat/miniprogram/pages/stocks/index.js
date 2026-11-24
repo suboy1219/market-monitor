@@ -2,7 +2,7 @@ const core = require('../../shared/index.js');
 const PREFS = 'market-monitor:stocks:watchlist:v1', CACHE = 'market-monitor:stocks:snapshot:v1';
 const ALIASES = 'market-monitor:stocks:aliases:v1';
 Page({
-  data: { rows: [], count: 0, input: '', alias: '', editing: null, error: '', demo: false, loading: false, everySec: 60 },
+  data: { rows: [], count: 0, input: '', alias: '', editing: null, error: '', demo: false, loading: false, everySec: 60, presetsOpen: false, presetMarket: 'US', presets: [] },
   onLoad() {
     this.quotes = {}; this.symbols = []; this.aliases = {}; this.generation = 0; this.visible = false;
     try {
@@ -24,7 +24,12 @@ Page({
   onPullDownRefresh() { this.refresh().finally(() => wx.stopPullDownRefresh()); },
   startTimer() { clearInterval(this.timer); this.timer = setInterval(() => { this.renderRows(); this.refresh(); }, this.data.everySec * 1000); },
   stop() { this.visible = false; this.generation++; clearInterval(this.timer); if (this.request) this.request.abort(); this.request = null; },
-  renderRows() { this.setData({ rows: core.buildStockRows(this.quotes, this.symbols, this.data.everySec, Date.now(), this.aliases), count: this.symbols.length }); },
+  renderRows() {
+    this.setData({ rows: core.buildStockRows(this.quotes, this.symbols, this.data.everySec, Date.now(), this.aliases), count: this.symbols.length,
+      presets: core.STOCK_CATALOG.filter(item => item.market === this.data.presetMarket).map(item => ({ ...item, added: this.symbols.includes(item.symbol) })) });
+  },
+  togglePresets() { this.setData({ presetsOpen: !this.data.presetsOpen }); },
+  selectPresetMarket(event) { this.setData({ presetMarket: event.currentTarget.dataset.market === 'HK' ? 'HK' : 'US' }); this.renderRows(); },
   inputSymbol(event) { this.setData({ input: event.detail.value }); },
   inputAlias(event) { this.setData({ alias: event.detail.value }); },
   editStock(event) {

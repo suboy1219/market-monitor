@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { addStock, buildStockRows, fetchStockSnapshot, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, StockAliases, StockQuoteMap, validateDisplayName } from '@market-monitor/core';
+import { addStock, buildStockRows, fetchStockSnapshot, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, STOCK_CATALOG, StockAliases, StockQuoteMap, validateDisplayName } from '@market-monitor/core';
 
 export function registerStockMonitor(context: vscode.ExtensionContext) {
   const changed = new vscode.EventEmitter<void>();
@@ -23,14 +23,14 @@ export function registerStockMonitor(context: vscode.ExtensionContext) {
       if (demo && symbols.length) items.push(new vscode.TreeItem('演示数据 · 非真实行情'));
       if (error) { const item = new vscode.TreeItem(error); item.iconPath = new vscode.ThemeIcon('warning'); items.push(item); }
       for (const row of buildStockRows(quotes, symbols, everySec, Date.now(), aliases)) {
-        const item = new vscode.TreeItem(`${row.symbol}  ${row.priceText} USD  ${row.changeText}`);
+        const item = new vscode.TreeItem(`${row.symbol}  ${row.priceText} ${row.currency}  ${row.changeText}`);
         item.id = row.symbol; item.contextValue = 'stockTarget';
         item.description = `${row.name} · ${row.stale && row.source ? '偏旧 · ' : ''}${row.ageText}`;
-        item.tooltip = `${row.name}\n${row.canonicalName}\n美股 · USD · 常规交易时段\n${row.source || '暂无数据'}\n${row.ageText}`;
+        item.tooltip = `${row.name}\n${row.canonicalName}\n${row.market} · ${row.currency} · 常规交易时段\n${row.source || '暂无数据'}\n${row.ageText}`;
         item.iconPath = new vscode.ThemeIcon(row.stale ? 'history' : row.tone === 'up' ? 'arrow-up' : row.tone === 'down' ? 'arrow-down' : 'dash');
-        item.command = { command: 'marketMonitor.stocks.refresh', title: '刷新美股' }; items.push(item);
+        item.command = { command: 'marketMonitor.stocks.refresh', title: '刷新股票' }; items.push(item);
       }
-      if (!symbols.length) { const item = new vscode.TreeItem('添加美股自选'); item.command = { command: 'marketMonitor.stocks.add', title: '添加美股' }; items.push(item); }
+      if (!symbols.length) { const item = new vscode.TreeItem('添加股票自选'); item.command = { command: 'marketMonitor.stocks.add', title: '添加股票' }; items.push(item); }
       return items;
     },
   };
@@ -60,16 +60,21 @@ export function registerStockMonitor(context: vscode.ExtensionContext) {
   context.subscriptions.push(changed, vscode.window.registerTreeDataProvider('marketMonitor.stocks', tree));
   context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.refresh', refresh));
   context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.add', async () => {
-    const input = await vscode.window.showInputBox({ title: '添加美股自选', prompt: '输入股票代码，如 AAPL、MSFT、BRK.B',
+    const preset = await vscode.window.showQuickPick([
+      { label: '手动输入股票代码…', symbol: '', description: '美股或港股，如 AAPL、0700.HK' },
+      ...STOCK_CATALOG.filter(item => !symbols.includes(item.symbol)).map(item => ({ label: `${item.name} · ${item.symbol}`, symbol: item.symbol, description: `${item.market} · ${item.currency}` })),
+    ], { title: '添加股票：选择备选标的或手动输入', matchOnDescription: true });
+    if (!preset) return;
+    const input = preset.symbol || await vscode.window.showInputBox({ title: '添加股票自选', prompt: '输入股票代码，如 AAPL、BRK.B、0700.HK',
       validateInput: value => { try { addStock(symbols, value); return null; } catch (e) { return e instanceof Error ? e.message : '代码不正确'; } } });
     if (input === undefined) return;
     try { await updateWatchlist(addStock(symbols, input)); }
     catch (e) { error = e instanceof Error ? e.message : '添加失败'; changed.fire(); }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.edit', async (item?: vscode.TreeItem) => {
-    const selected = item?.id && symbols.includes(item.id) ? item.id : (await vscode.window.showQuickPick(symbols.map(symbol => ({ label: symbol, symbol })), { title: '选择要编辑的美股' }))?.symbol;
+    const selected = item?.id && symbols.includes(item.id) ? item.id : (await vscode.window.showQuickPick(symbols.map(symbol => ({ label: symbol, symbol })), { title: '选择要编辑的股票' }))?.symbol;
     if (!selected) return;
-    const input = await vscode.window.showInputBox({ title: '编辑美股代码', value: selected,
+    const input = await vscode.window.showInputBox({ title: '编辑股票代码', value: selected,
       validateInput: value => { try { saveStockTarget(symbols, aliases, selected, value, aliases[selected] || ''); return null; } catch (e) { return e instanceof Error ? e.message : '代码不正确'; } } });
     if (input === undefined) return;
     const alias = await vscode.window.showInputBox({ title: '个股显示名称', prompt: '可选，留空使用行情名称', value: aliases[selected] || '',
@@ -80,7 +85,7 @@ export function registerStockMonitor(context: vscode.ExtensionContext) {
   }));
   context.subscriptions.push(vscode.commands.registerCommand('marketMonitor.stocks.remove', async (item?: vscode.TreeItem) => {
     if (item?.id && symbols.includes(item.id)) { await updateWatchlist(symbols.filter(symbol => symbol !== item.id)); return; }
-    const selected = await vscode.window.showQuickPick(symbols.map(symbol => ({ label: symbol, symbol })), { canPickMany: true, title: '选择要移除的美股' });
+    const selected = await vscode.window.showQuickPick(symbols.map(symbol => ({ label: symbol, symbol })), { canPickMany: true, title: '选择要移除的股票' });
     if (selected) await updateWatchlist(symbols.filter(symbol => !selected.some(item => item.symbol === symbol)));
   }));
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {

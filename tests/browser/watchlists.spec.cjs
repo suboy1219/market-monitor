@@ -12,8 +12,40 @@ async function openStocks(page) {
   await page.getByRole('tab', { name: '个股', exact: true }).click();
   await expect(page.getByRole('tab', { name: '个股', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: '指数', exact: true })).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByText('还没有关注的美股', { exact: true })).toBeVisible();
+  await expect(page.getByText('还没有关注的股票', { exact: true })).toBeVisible();
 }
+
+test('optional HK indices and stock presets can be added and survive reload with their units', async ({ page }) => {
+  await openIndices(page);
+  await page.getByText('添加标的', { exact: true }).click();
+  await expect(page.getByRole('radio')).toHaveCount(6);
+  await page.getByRole('radio', { name: '恒生科技指数', exact: true }).click();
+  await page.getByRole('button', { name: '保存标的', exact: true }).click();
+  await expect(page.getByTestId('index-card-hstech')).toContainText('5,200.00');
+  await expect(page.getByRole('checkbox')).toHaveCount(13);
+  await page.getByRole('tab', { name: '个股', exact: true }).click();
+  await page.getByRole('button', { name: '备选标的 · 美股 / 港股', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^添加备选 / })).toHaveCount(10);
+  await page.getByRole('radio', { name: '港股备选', exact: true }).check();
+  const tencent = page.getByRole('button', { name: '添加备选 腾讯控股 0700.HK', exact: true });
+  await tencent.click(); await expect(tencent).toBeDisabled();
+  const card = page.getByTestId('stock-card-0700.HK');
+  await expect(card).toContainText('HK · HKD'); await expect(card).toContainText('420.000');
+  await page.getByRole('textbox', { name: '股票代码', exact: true }).fill('00700');
+  await page.getByRole('button', { name: '添加股票', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('已在自选');
+  await page.getByRole('radio', { name: '美股备选', exact: true }).check();
+  await page.getByRole('button', { name: '添加备选 苹果 AAPL', exact: true }).click();
+  await expect(page.getByTestId('stock-card-AAPL')).toContainText('US · USD');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('index-card-hstech')).toBeVisible();
+  await page.getByRole('tab', { name: '个股', exact: true }).click();
+  await expect(card).toContainText('HK · HKD');
+  await expect(page.getByRole('button', { name: /^添加备选 / })).toHaveCount(0);
+  await page.getByRole('button', { name: '删除 0700.HK', exact: true }).click();
+  await expect(card).toHaveCount(0); await expect(page.getByTestId('stock-card-AAPL')).toBeVisible();
+});
 
 test('index aliases and favorite selection survive reload while canonical identity remains visible', async ({ page }) => {
   await openIndices(page);
@@ -60,23 +92,23 @@ test('an empty index list persists and catalog replacement keeps the new instrum
 
 test('stock edits reject duplicates, preserve aliases and clear the previous ticker', async ({ page }) => {
   await openStocks(page);
-  const ticker = page.getByRole('textbox', { name: '美股代码', exact: true });
+  const ticker = page.getByRole('textbox', { name: '股票代码', exact: true });
   const alias = page.getByRole('textbox', { name: '个股显示名称', exact: true });
   await ticker.fill('aapl');
   await alias.fill('苹果观察');
-  await page.getByRole('button', { name: '添加美股', exact: true }).click();
+  await page.getByRole('button', { name: '添加股票', exact: true }).click();
   await expect(page.getByText('Apple', { exact: true })).toBeVisible();
   await ticker.fill('MSFT');
-  await page.getByRole('button', { name: '添加美股', exact: true }).click();
+  await page.getByRole('button', { name: '添加股票', exact: true }).click();
   await expect(page.getByRole('button', { name: '编辑 MSFT', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '编辑 AAPL', exact: true }).click();
   await ticker.fill('MSFT');
-  await page.getByRole('button', { name: '保存美股', exact: true }).click();
+  await page.getByRole('button', { name: '保存股票', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('已在自选');
   await expect(page.getByRole('button', { name: '删除 AAPL', exact: true })).toBeVisible();
   await ticker.fill('NVDA');
   await alias.fill('芯片观察');
-  await page.getByRole('button', { name: '保存美股', exact: true }).click();
+  await page.getByRole('button', { name: '保存股票', exact: true }).click();
   await expect(page.getByText('NVIDIA', { exact: true })).toBeVisible();
   await expect(page.getByText('苹果观察', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '编辑 AAPL', exact: true })).toHaveCount(0);
@@ -88,7 +120,7 @@ test('stock edits reject duplicates, preserve aliases and clear the previous tic
   await page.getByRole('button', { name: '删除 MSFT', exact: true }).click();
   await page.reload();
   await page.getByRole('tab', { name: '个股', exact: true }).click();
-  await expect(page.getByText('还没有关注的美股', { exact: true })).toBeVisible();
+  await expect(page.getByText('还没有关注的股票', { exact: true })).toBeVisible();
 });
 
 test('failed stock refresh retains the cached quote and its source timestamp', async ({ page }) => {
@@ -181,11 +213,11 @@ test('themes follow system changes, preserve explicit choices and update editors
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(app).toHaveCSS('background-color', 'rgb(244, 247, 250)');
   await page.getByRole('tab', { name: '个股', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: '美股代码', exact: true })).toHaveCSS('color', 'rgb(20, 37, 54)');
+  await expect(page.getByRole('textbox', { name: '股票代码', exact: true })).toHaveCSS('color', 'rgb(20, 37, 54)');
   await page.getByRole('button', { name: 'AAPL', exact: true }).click();
   await expect(page.getByText('Apple', { exact: true })).toBeVisible();
   await expect(page.getByTestId('stock-card-AAPL')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.getByTestId('stock-card-AAPL')).toHaveCSS('background-color', 'rgb(18, 29, 40)');
-  await expect(page.getByRole('textbox', { name: '美股代码', exact: true })).toHaveCSS('color', 'rgb(236, 243, 249)');
+  await expect(page.getByRole('textbox', { name: '股票代码', exact: true })).toHaveCSS('color', 'rgb(236, 243, 249)');
 });
