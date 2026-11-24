@@ -1,0 +1,107 @@
+const { test, expect } = require('@playwright/test');
+
+async function openIndices(page) {
+  await page.goto('/');
+  await expect(page.getByText('演示模式', { exact: false })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(12);
+  await expect(page.getByRole('tab', { name: '指数', exact: true })).toHaveAttribute('aria-selected', 'true');
+}
+
+async function openStocks(page) {
+  await openIndices(page);
+  await page.getByRole('tab', { name: '个股', exact: true }).click();
+  await expect(page.getByRole('tab', { name: '个股', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: '指数', exact: true })).toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByText('还没有关注的美股', { exact: true })).toBeVisible();
+}
+
+test('index aliases and favorite selection survive reload while canonical identity remains visible', async ({ page }) => {
+  await openIndices(page);
+  await page.getByRole('button', { name: '编辑 恐慌指数 VIX', exact: true }).click();
+  await page.getByRole('textbox', { name: '指数显示名称', exact: true }).fill('我的恐慌');
+  await page.getByRole('button', { name: '保存标的', exact: true }).click();
+  await expect(page.getByRole('button', { name: '编辑 我的恐慌', exact: true })).toBeVisible();
+  await expect(page.getByText('恐慌指数 VIX', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^我的恐慌 / })).toBeChecked();
+  await page.getByRole('checkbox', { name: /^我的恐慌 / }).uncheck();
+  await page.reload();
+  await expect(page.getByText('演示模式', { exact: false })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^我的恐慌 / })).not.toBeChecked();
+  await page.getByText('只看关注', { exact: true }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(11);
+  await expect(page.getByRole('button', { name: '编辑 我的恐慌', exact: true })).toHaveCount(0);
+  await page.getByText('显示全部', { exact: true }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(12);
+});
+
+test('an empty index list persists and catalog replacement keeps the new instrument identity', async ({ page }) => {
+  await openIndices(page);
+  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: /^删除 / }).first().click();
+  await expect(page.getByText('监控列表为空', { exact: false })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('监控列表为空', { exact: false })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByText('添加标的', { exact: true }).click();
+  await page.getByRole('radio', { name: '恐慌指数 VIX', exact: true }).click();
+  await page.getByRole('button', { name: '保存标的', exact: true }).click();
+  await page.getByRole('button', { name: '编辑 恐慌指数 VIX', exact: true }).click();
+  await page.getByRole('radio', { name: '黄金期货', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '黄金期货', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: '恐慌指数 VIX', exact: true })).not.toBeChecked();
+  await page.getByRole('textbox', { name: '指数显示名称', exact: true }).fill('黄金观察');
+  await page.getByRole('button', { name: '保存标的', exact: true }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await expect(page.getByText('黄金期货', { exact: true })).toBeVisible();
+  await expect(page.getByText('纽约黄金连续期货。', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '编辑 黄金观察', exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+});
+
+test('stock edits reject duplicates, preserve aliases and clear the previous ticker', async ({ page }) => {
+  await openStocks(page);
+  const ticker = page.getByRole('textbox', { name: '美股代码', exact: true });
+  const alias = page.getByRole('textbox', { name: '个股显示名称', exact: true });
+  await ticker.fill('aapl');
+  await alias.fill('苹果观察');
+  await page.getByRole('button', { name: '添加美股', exact: true }).click();
+  await expect(page.getByText('Apple', { exact: true })).toBeVisible();
+  await ticker.fill('MSFT');
+  await page.getByRole('button', { name: '添加美股', exact: true }).click();
+  await expect(page.getByRole('button', { name: '编辑 MSFT', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '编辑 AAPL', exact: true }).click();
+  await ticker.fill('MSFT');
+  await page.getByRole('button', { name: '保存美股', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('已在自选');
+  await expect(page.getByRole('button', { name: '删除 AAPL', exact: true })).toBeVisible();
+  await ticker.fill('NVDA');
+  await alias.fill('芯片观察');
+  await page.getByRole('button', { name: '保存美股', exact: true }).click();
+  await expect(page.getByText('NVIDIA', { exact: true })).toBeVisible();
+  await expect(page.getByText('苹果观察', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '编辑 AAPL', exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('tab', { name: '个股', exact: true }).click();
+  await expect(page.getByText('芯片观察', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^编辑 / })).toHaveCount(2);
+  await page.getByRole('button', { name: '删除 NVDA', exact: true }).click();
+  await page.getByRole('button', { name: '删除 MSFT', exact: true }).click();
+  await page.reload();
+  await page.getByRole('tab', { name: '个股', exact: true }).click();
+  await expect(page.getByText('还没有关注的美股', { exact: true })).toBeVisible();
+});
+
+test('failed stock refresh retains the cached quote and its source timestamp', async ({ page }) => {
+  await openStocks(page);
+  await page.getByRole('button', { name: 'AAPL', exact: true }).click();
+  await expect(page.getByText('Apple', { exact: true })).toBeVisible();
+  const cacheKey = 'market-monitor:stocks:snapshot:v1';
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), cacheKey)).not.toBeNull();
+  const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), cacheKey);
+  await page.route('**/v1/stocks?**', route => route.fulfill({ status: 503, body: '{}' }));
+  await page.getByRole('button', { name: '刷新行情', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('503');
+  const after = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), cacheKey);
+  expect(after.snapshot.quotes).toEqual(before.snapshot.quotes);
+  await expect(page.getByText(before.snapshot.quotes[0].last.toFixed(2), { exact: true })).toBeVisible();
+});

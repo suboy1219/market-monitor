@@ -14,7 +14,7 @@ export default function IndexEditor({ list, originalKey, onSave, onCancel }: {
   return <View style={s.panel}>
     <Text style={s.title}>{originalKey === null ? '添加指数标的' : '编辑指数标的'}</Text>
     <Text style={s.hint}>选择行情标的</Text>
-    <View style={s.choices}>{choices.map(item => <Pressable key={item.key} accessibilityRole="radio" accessibilityState={{ checked: selected === item.key }} onPress={() => setSelected(item.key)} style={[s.choice, selected === item.key && s.selected]}><Text style={s.text}>{item.name}</Text></Pressable>)}</View>
+    <View style={s.choices}>{choices.map(item => <Pressable key={item.key} accessibilityRole="radio" aria-checked={selected === item.key} onPress={() => setSelected(item.key)} style={[s.choice, selected === item.key && s.selected]}><Text style={s.text}>{item.name}</Text></Pressable>)}</View>
     {!choices.length && <Text style={s.hint}>支持的行情标的已全部添加。</Text>}
     {def && <Text style={s.hint}>{def.description}{def.valueUnit ? ` · 单位 ${def.valueUnit}` : ''}</Text>}
     <Text style={s.hint}>显示名称（可选，留空使用原名称）</Text>

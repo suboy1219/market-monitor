@@ -17,12 +17,14 @@
     "start:browser": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node scripts/preview-browser.cjs",
     "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs",
     "test": "npm run build && node --test tests/*.test.cjs",
+    "test:browser": "npm run build && playwright test",
     "dev:api": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/api && node --env-file-if-exists=.env services/market-api/dist/server.js",
     "start:android": "npm run start -w @market-monitor/android",
     "run:android": "npm run android -w @market-monitor/android",
     "prepare:wechat": "npm run build -w @market-monitor/core && node scripts/sync-wechat.cjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.0.0",
     "@types/react-dom": "^19.2.0",
     "esbuild": "^0.25.0",
