@@ -105,3 +105,44 @@ test('failed stock refresh retains the cached quote and its source timestamp', a
   expect(after.snapshot.quotes).toEqual(before.snapshot.quotes);
   await expect(page.getByText(before.snapshot.quotes[0].last.toFixed(2), { exact: true })).toBeVisible();
 });
+
+test('app settings migrate legacy endpoints without losing preferences or mixing cached quotes', async ({ page }) => {
+  const ts = Date.now() - 600000;
+  await page.addInitScript(({ ts }) => {
+    const prefs = 'market-monitor:preferences:v1';
+    if (localStorage.getItem(prefs)) return;
+    const url = 'http://retired-service.invalid';
+    localStorage.setItem(prefs, JSON.stringify({ url, watchlist: [{ key: 'vix', alias: '我的恐慌' }], enabled: ['vix'], cardSize: 'small' }));
+    localStorage.setItem('market-monitor:snapshot:v1', JSON.stringify({ url, snapshot: {
+      ok: true, quotes: [{ key: 'vix', last: 987, ts, source: 'retired source' }],
+    } }));
+  }, { ts });
+  let available = false;
+  await page.route('**/v1/indices', route => route.fulfill({
+    status: available ? 200 : 503,
+    json: { ok: available, quotes: [{ key: 'vix', last: 18.5, changePct: 1, ts, source: 'current source' }] },
+  }));
+  await page.goto('/');
+  const card = page.getByTestId('index-card-vix');
+  await expect(page.getByRole('alert')).toContainText('503');
+  await expect(card).toContainText('我的恐慌');
+  await expect(card).toContainText('—');
+  await expect(card).not.toContainText('987');
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '小号', exact: true })).toBeChecked();
+  await expect(page.getByRole('textbox', { name: '行情服务地址', exact: true })).toHaveCount(0);
+  await expect(page.getByText('保存并连接', { exact: true })).toHaveCount(0);
+  await page.getByRole('radio', { name: '大号', exact: true }).check();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  available = true;
+  await page.getByText('↻ 刷新', { exact: true }).click();
+  await expect(card).toContainText('18.50');
+  const cache = await page.evaluate(() => JSON.parse(localStorage.getItem('market-monitor:snapshot:v1')));
+  expect(cache.url).toBe('http://127.0.0.1:4174');
+  expect(cache.snapshot.quotes[0].ts).toBe(ts);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('market-monitor:preferences:v1')))).not.toHaveProperty('url');
+  await page.reload();
+  await expect(card).toContainText('我的恐慌');
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '大号', exact: true })).toBeChecked();
+});

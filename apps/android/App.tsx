@@ -1,15 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { buildManagedIndexRows, fetchIndexSnapshot, IndexWatchItem, mergeQuotes, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap, saveIndexTarget, validateApiUrl } from '@market-monitor/core';
+import { buildManagedIndexRows, fetchIndexSnapshot, IndexWatchItem, mergeQuotes, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap, saveIndexTarget } from '@market-monitor/core';
 import StockMonitor from './src/StockMonitor';
 import IndexEditor from './src/IndexEditor';
+import { MARKET_API_URL } from './src/config';
 
 const PREFS = 'market-monitor:preferences:v1', CACHE = 'market-monitor:snapshot:v1';
-const DEFAULT_URL = Platform.OS === 'web'
-  ? (globalThis as { location?: { origin: string } }).location?.origin || 'http://127.0.0.1:4173'
-  : 'http://10.0.2.2:8787';
 const c = { bg: '#0b1118', panel: '#121d28', line: '#233446', text: '#ecf3f9', muted: '#91a4b7', brand: '#76e0ca', up: '#f47979', down: '#6ed5af' };
 async function transport(url: string, controller: AbortController): Promise<unknown> {
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -22,7 +20,6 @@ async function transport(url: string, controller: AbortController): Promise<unkn
 function Monitor() {
   const scroll = useRef<ScrollView>(null);
   const [tab, setTab] = useState<'indices' | 'stocks'>('indices');
-  const [url, setUrl] = useState(DEFAULT_URL), [draft, setDraft] = useState(DEFAULT_URL);
   const [enabled, setEnabled] = useState<string[]>(normalizeEnabled(null));
   const [watchlist, setWatchlist] = useState<IndexWatchItem[]>(() => normalizeIndexWatchlist(undefined));
   const [editor, setEditor] = useState<{ originalKey: string | null } | null>(null), [manageError, setManageError] = useState('');
@@ -50,18 +47,18 @@ function Monitor() {
         const saved = await AsyncStorage.multiGet([PREFS, CACHE]);
         const prefs = JSON.parse(saved[0][1] || 'null');
         if (!alive) return;
-        if (prefs) { const base = validateApiUrl(prefs.url); const list = normalizeIndexWatchlist(prefs.watchlist); setWatchlist(list); setUrl(base); setDraft(base); setEnabled(normalizeEnabled(prefs.enabled).filter(key => list.some(item => item.key === key))); setCardSize(prefs.cardSize === 'small' ? 'small' : 'large'); }
+        if (prefs) { const list = normalizeIndexWatchlist(prefs.watchlist); setWatchlist(list); setEnabled(normalizeEnabled(prefs.enabled).filter(key => list.some(item => item.key === key))); setCardSize(prefs.cardSize === 'small' ? 'small' : 'large'); }
         const stored = saved[1][1] ? JSON.parse(saved[1][1]) : null;
-        const cache = stored?.url === (prefs?.url || DEFAULT_URL) ? parseSnapshot(stored.snapshot) : null;
+        const cache = stored?.url === MARKET_API_URL ? parseSnapshot(stored.snapshot) : null;
         if (cache && alive) { quotesRef.current = mergeQuotes({}, cache.quotes); setQuotes(quotesRef.current); setEverySec(cache.everySec); setDemo(cache.demo); demoRef.current = cache.demo; }
-      } catch { if (alive) setError('本地记录未能恢复，请检查服务地址。'); }
+      } catch { if (alive) setError('本地记录未能恢复，请重新打开或刷新。'); }
       finally { if (alive) setReady(true); }
     })();
     return () => { alive = false; };
   }, []);
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify({ url, enabled, watchlist, cardSize })).catch(() => setManageError('设置保存失败，请重试。'));
-  }, [ready, url, enabled, watchlist, cardSize]);
+    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify({ enabled, watchlist, cardSize })).catch(() => setManageError('设置保存失败，请重试。'));
+  }, [ready, enabled, watchlist, cardSize]);
   const refresh = useCallback(async () => {
     if (!ready || !mounted.current) return;
     if (inflight.current) { pendingRefresh.current = true; return; }
@@ -69,14 +66,14 @@ function Monitor() {
     inflight.current = true; setLoading(true);
     try {
       const controller = new AbortController(); request.current = controller;
-      const snapshot = await fetchIndexSnapshot(url, target => transport(target, controller));
+      const snapshot = await fetchIndexSnapshot(MARKET_API_URL, target => transport(target, controller));
       if (seq !== sequence.current || !mounted.current) return;
       const changedMode = snapshot.demo !== demoRef.current;
       demoRef.current = snapshot.demo;
       quotesRef.current = mergeQuotes(changedMode ? {} : quotesRef.current, snapshot.quotes);
       setQuotes(quotesRef.current);
       setEverySec(snapshot.everySec); setDemo(snapshot.demo); setError(''); setNow(Date.now());
-      await AsyncStorage.setItem(CACHE, JSON.stringify({ url, snapshot: { ok: true, ...snapshot, quotes: Object.values(quotesRef.current) } }));
+      await AsyncStorage.setItem(CACHE, JSON.stringify({ url: MARKET_API_URL, snapshot: { ok: true, ...snapshot, quotes: Object.values(quotesRef.current) } }));
     } catch (e) { if (seq === sequence.current) setError(e instanceof Error ? e.message : '网络请求失败'); }
     finally {
       inflight.current = false;
@@ -85,7 +82,7 @@ function Monitor() {
         if (pendingRefresh.current) { pendingRefresh.current = false; setTimeout(() => { void latestRefresh.current(); }, 0); }
       }
     }
-  }, [ready, url]);
+  }, [ready]);
   latestRefresh.current = refresh;
   useEffect(() => {
     void refresh();
@@ -109,14 +106,6 @@ function Monitor() {
     setEditor(null); setManageError('');
   };
   const toggle = (key: string) => setEnabled(previous => previous.includes(key) ? previous.filter(x => x !== key) : [...previous, key]);
-  const saveUrl = () => {
-    try {
-      const base = validateApiUrl(draft);
-      if (base === url) { setSettings(false); void refresh(); return; }
-      sequence.current++; request.current?.abort(); quotesRef.current = {}; setQuotes({}); setDemo(false); demoRef.current = false; setUrl(base); setDraft(base); setSettings(false);
-      AsyncStorage.removeItem(CACHE).catch(() => {});
-    } catch (e) { setError(e instanceof Error ? e.message : '服务地址无效'); }
-  };
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="light-content" backgroundColor={c.bg} />
     <ScrollView ref={scroll} contentContainerStyle={s.body} refreshControl={tab === 'indices' ? <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.brand} /> : undefined}>
@@ -127,9 +116,8 @@ function Monitor() {
         <Text style={s.name}>标的显示大小</Text>
         <View accessibilityRole="radiogroup" accessibilityLabel="标的显示大小" style={s.sizeOptions}>{(['large', 'small'] as const).map(size => <Pressable key={size} accessibilityRole="radio" aria-checked={cardSize === size} disabled={!ready} onPress={() => setCardSize(size)} style={[s.sizeOption, cardSize === size && s.sizeOptionSelected]}><Text style={s.buttonText}>{size === 'large' ? '大号' : '小号'}</Text></Pressable>)}</View>
         <Text style={s.muted}>小号一屏显示更多标的，大号更易阅读。选择后立即生效并自动保存，适用于指数和个股。</Text>
-        <Text style={s.name}>行情服务地址</Text><TextInput accessibilityLabel="行情服务地址" style={s.input} value={draft} onChangeText={setDraft} autoCapitalize="none" autoCorrect={false} keyboardType="url" /><Text style={s.muted}>{Platform.OS === 'web' ? '浏览器默认连接当前预览服务；其他地址需要允许浏览器跨域访问。' : '模拟器使用 10.0.2.2；真机填写电脑局域网地址。'}</Text><Pressable onPress={saveUrl} style={s.button}><Text style={s.buttonText}>保存并连接</Text></Pressable>
       </View>}
-      {tab === 'stocks' ? <StockMonitor url={url} compact={compact} onEditStart={() => scroll.current?.scrollTo({ y: 0, animated: true })} /> : <>
+      {tab === 'stocks' ? <StockMonitor url={MARKET_API_URL} compact={compact} onEditStart={() => scroll.current?.scrollTo({ y: 0, animated: true })} /> : <>
       <View style={s.summary}><Text style={s.summaryText}>已关注 {enabled.length} / {watchlist.length}</Text><Text style={s.muted}>前台每 {everySec} 秒更新</Text></View>
       <View style={s.toolbar}><Text style={s.name}>监控标的</Text><Pressable accessibilityRole="button" disabled={!ready} onPress={() => { setEditor({ originalKey: null }); setManageError(''); }}><Text style={s.buttonText}>添加标的</Text></Pressable></View>
       {editor && <IndexEditor key={editor.originalKey || 'add'} list={watchlist} originalKey={editor.originalKey} onSave={saveTarget} onCancel={() => { setEditor(null); setManageError(''); }} />}
@@ -164,7 +152,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, flex: { flex: 1 }, check: { color: c.brand, fontSize: 22 }, name: { color: c.text, fontSize: 15, fontWeight: '600' },
   detail: { color: c.muted, fontSize: 10, marginTop: 5, lineHeight: 16 }, values: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginVertical: 14 },
   price: { color: c.text, fontSize: 28, fontVariant: ['tabular-nums'], fontWeight: '600' }, change: { color: c.muted, fontSize: 18, fontVariant: ['tabular-nums'] },
-  settings: { backgroundColor: c.panel, padding: 16, borderRadius: 12, gap: 12, marginTop: 14 }, input: { color: c.text, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 10 },
+  settings: { backgroundColor: c.panel, padding: 16, borderRadius: 12, gap: 12, marginTop: 14, marginBottom: 16 },
   sizeOptions: { flexDirection: 'row', gap: 10 }, sizeOption: { flex: 1, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 8 }, sizeOptionSelected: { borderColor: c.brand, backgroundColor: c.line },
   compactCard: { padding: 10, borderRadius: 10, marginBottom: 8 }, compactName: { fontSize: 13 }, compactCheck: { fontSize: 18 },
   compactValues: { marginVertical: 4 }, compactPrice: { fontSize: 20 }, compactChange: { fontSize: 14 },
