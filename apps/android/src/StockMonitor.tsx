@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { buildStockRows, fetchStockSnapshot, MAX_STOCKS, mergeStockQuotes, normalizeStockAliases, normalizeStockWatchlist, parseStockSnapshot, saveStockTarget, STOCK_EXAMPLES, StockAliases, StockQuoteMap } from '@market-monitor/core';
+import { ThemeColors, useThemeColors } from './theme';
 
 const PREFS = 'market-monitor:stocks:watchlist:v1', CACHE = 'market-monitor:stocks:snapshot:v1';
 const ALIASES = 'market-monitor:stocks:aliases:v1';
-const c = { panel: '#121d28', line: '#233446', text: '#ecf3f9', muted: '#91a4b7', brand: '#76e0ca' };
 
 export default function StockMonitor({ url, compact = false, onEditStart }: { url: string; compact?: boolean; onEditStart?: () => void }) {
+  const c = useThemeColors(), s = useMemo(() => createStyles(c), [c]);
   const [symbols, setSymbols] = useState<string[]>([]), [input, setInput] = useState('');
   const [aliases, setAliases] = useState<StockAliases>({}), [alias, setAlias] = useState(''), [editing, setEditing] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<StockQuoteMap>({}), [ready, setReady] = useState(false);
@@ -112,18 +113,18 @@ export default function StockMonitor({ url, compact = false, onEditStart }: { ur
     <Text style={s.footer}>涨红跌绿 · 自选保存在本机 · 盘前盘后不混入常规报价</Text>
   </View>;
 }
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   summary: { padding: 16, borderRadius: 12, backgroundColor: c.panel, gap: 8 }, summaryTitle: { color: c.brand, fontSize: 18, fontWeight: '600' },
   meta: { color: c.muted, fontSize: 12, lineHeight: 19 }, addPanel: { marginTop: 18, gap: 10 }, label: { color: c.text, fontSize: 16, fontWeight: '600' },
   inputRow: { flexDirection: 'row', gap: 8 }, input: { flex: 1, minWidth: 0, color: c.text, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 12, fontSize: 14 },
   button: { borderRadius: 8, padding: 12, backgroundColor: c.line, justifyContent: 'center' }, buttonText: { color: c.brand, fontSize: 14 },
-  examples: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 }, example: { paddingVertical: 6 }, warning: { color: '#f5c276', fontSize: 13, lineHeight: 20, marginTop: 12 },
+  examples: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 }, example: { paddingVertical: 6 }, warning: { color: c.warning, fontSize: 13, lineHeight: 20, marginTop: 12 },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 20 }, empty: { padding: 24, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 10 },
   emptyText: { color: c.muted, fontSize: 14, lineHeight: 23 }, card: { padding: 16, borderRadius: 16, backgroundColor: c.panel, borderColor: c.line, borderWidth: 1, marginBottom: 12 }, stale: { borderStyle: 'dashed' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, flex: { flex: 1 }, symbol: { color: c.text, fontSize: 20, fontWeight: '700' },
   market: { color: c.muted, fontSize: 12, fontWeight: '400' }, company: { color: c.muted, fontSize: 14, marginTop: 5 }, remove: { padding: 8 },
   values: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginVertical: 16 }, price: { color: c.text, fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  changes: { alignItems: 'flex-end' }, change: { color: c.muted, fontSize: 18 }, up: { color: '#f47979' }, down: { color: '#6ed5af' }, disabled: { opacity: 0.5 },
+  changes: { alignItems: 'flex-end' }, change: { color: c.muted, fontSize: 18 }, up: { color: c.up }, down: { color: c.down }, disabled: { opacity: 0.5 },
   compactCard: { padding: 10, borderRadius: 10, marginBottom: 8 }, compactSymbol: { fontSize: 15 }, compactCompany: { fontSize: 12, marginTop: 2 },
   compactValues: { marginVertical: 4 }, compactPrice: { fontSize: 20 }, compactChange: { fontSize: 14 }, compactMeta: { fontSize: 11, lineHeight: 16 },
   footer: { color: c.muted, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: 16 },

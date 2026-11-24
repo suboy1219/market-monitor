@@ -1,14 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { buildManagedIndexRows, fetchIndexSnapshot, IndexWatchItem, mergeQuotes, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap, saveIndexTarget } from '@market-monitor/core';
 import StockMonitor from './src/StockMonitor';
 import IndexEditor from './src/IndexEditor';
 import { MARKET_API_URL } from './src/config';
+import { palettes, ThemeColors, ThemeContext, ThemeMode, ThemeScheme } from './src/theme';
+import { syncTheme } from './src/themeEnvironment';
 
 const PREFS = 'market-monitor:preferences:v1', CACHE = 'market-monitor:snapshot:v1';
-const c = { bg: '#0b1118', panel: '#121d28', line: '#233446', text: '#ecf3f9', muted: '#91a4b7', brand: '#76e0ca', up: '#f47979', down: '#6ed5af' };
 async function transport(url: string, controller: AbortController): Promise<unknown> {
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
@@ -28,6 +29,11 @@ function Monitor() {
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [settings, setSettings] = useState(false), [onlySelected, setOnlySelected] = useState(false);
   const [cardSize, setCardSize] = useState<'large' | 'small'>('large');
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const systemScheme = useColorScheme();
+  const scheme: ThemeScheme = themeMode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : themeMode;
+  const c = palettes[scheme], s = useMemo(() => createStyles(c), [c]);
+  useEffect(() => { syncTheme(themeMode, scheme, c); }, [themeMode, scheme, c]);
   const compact = cardSize === 'small';
   const [now, setNow] = useState(Date.now());
   const sequence = useRef(0), inflight = useRef(false);
@@ -47,7 +53,7 @@ function Monitor() {
         const saved = await AsyncStorage.multiGet([PREFS, CACHE]);
         const prefs = JSON.parse(saved[0][1] || 'null');
         if (!alive) return;
-        if (prefs) { const list = normalizeIndexWatchlist(prefs.watchlist); setWatchlist(list); setEnabled(normalizeEnabled(prefs.enabled).filter(key => list.some(item => item.key === key))); setCardSize(prefs.cardSize === 'small' ? 'small' : 'large'); }
+        if (prefs) { const list = normalizeIndexWatchlist(prefs.watchlist); setWatchlist(list); setEnabled(normalizeEnabled(prefs.enabled).filter(key => list.some(item => item.key === key))); setCardSize(prefs.cardSize === 'small' ? 'small' : 'large'); setThemeMode(prefs.themeMode === 'dark' || prefs.themeMode === 'light' ? prefs.themeMode : 'system'); }
         const stored = saved[1][1] ? JSON.parse(saved[1][1]) : null;
         const cache = stored?.url === MARKET_API_URL ? parseSnapshot(stored.snapshot) : null;
         if (cache && alive) { quotesRef.current = mergeQuotes({}, cache.quotes); setQuotes(quotesRef.current); setEverySec(cache.everySec); setDemo(cache.demo); demoRef.current = cache.demo; }
@@ -57,8 +63,8 @@ function Monitor() {
     return () => { alive = false; };
   }, []);
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify({ enabled, watchlist, cardSize })).catch(() => setManageError('设置保存失败，请重试。'));
-  }, [ready, enabled, watchlist, cardSize]);
+    if (ready) AsyncStorage.setItem(PREFS, JSON.stringify({ enabled, watchlist, cardSize, themeMode })).catch(() => setManageError('设置保存失败，请重试。'));
+  }, [ready, enabled, watchlist, cardSize, themeMode]);
   const refresh = useCallback(async () => {
     if (!ready || !mounted.current) return;
     if (inflight.current) { pendingRefresh.current = true; return; }
@@ -106,13 +112,15 @@ function Monitor() {
     setEditor(null); setManageError('');
   };
   const toggle = (key: string) => setEnabled(previous => previous.includes(key) ? previous.filter(x => x !== key) : [...previous, key]);
-  return <SafeAreaView style={s.safe}>
-    <StatusBar barStyle="light-content" backgroundColor={c.bg} />
-    <ScrollView ref={scroll} contentContainerStyle={s.body} refreshControl={tab === 'indices' ? <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.brand} /> : undefined}>
+  return <ThemeContext.Provider value={c}><SafeAreaView testID="market-app" style={s.safe}>
+    <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={c.bg} />
+    <ScrollView ref={scroll} contentContainerStyle={s.body} refreshControl={tab === 'indices' ? <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.brand} colors={[c.brand]} progressBackgroundColor={c.panel} /> : undefined}>
       <View style={s.header}><View><Text style={s.eyebrow}>MARKET MONITOR</Text><Text style={s.title}>{tab === 'indices' ? '指数监控' : '个股监控'}</Text></View><Pressable accessibilityRole="button" onPress={() => setSettings(!settings)} style={s.button}><Text style={s.buttonText}>设置</Text></Pressable></View>
       <Text style={s.subtitle}>全球市场，一屏关注</Text>
       <View style={s.tabs}>{(['indices', 'stocks'] as const).map(value => <Pressable key={value} accessibilityRole="tab" aria-selected={tab === value} onPress={() => setTab(value)} style={[s.tab, tab === value && s.activeTab]}><Text style={s.tabText}>{value === 'indices' ? '指数' : '个股'}</Text></Pressable>)}</View>
       {settings && <View style={s.settings}>
+        <Text style={s.name}>外观主题</Text>
+        <View accessibilityRole="radiogroup" accessibilityLabel="外观主题" style={s.sizeOptions}>{(['dark', 'light', 'system'] as const).map(mode => <Pressable key={mode} accessibilityRole="radio" aria-checked={themeMode === mode} disabled={!ready} onPress={() => setThemeMode(mode)} style={[s.sizeOption, themeMode === mode && s.sizeOptionSelected]}><Text style={s.buttonText}>{mode === 'dark' ? '暗色' : mode === 'light' ? '亮色' : '跟随系统'}</Text></Pressable>)}</View>
         <Text style={s.name}>标的显示大小</Text>
         <View accessibilityRole="radiogroup" accessibilityLabel="标的显示大小" style={s.sizeOptions}>{(['large', 'small'] as const).map(size => <Pressable key={size} accessibilityRole="radio" aria-checked={cardSize === size} disabled={!ready} onPress={() => setCardSize(size)} style={[s.sizeOption, cardSize === size && s.sizeOptionSelected]}><Text style={s.buttonText}>{size === 'large' ? '大号' : '小号'}</Text></Pressable>)}</View>
         <Text style={s.muted}>小号一屏显示更多标的，大号更易阅读。选择后立即生效并自动保存，适用于指数和个股。</Text>
@@ -136,10 +144,10 @@ function Monitor() {
       <Text style={s.footer}>涨红跌绿 · 情绪变化以点计 · 点击名称切换关注</Text>
       </>}
     </ScrollView>
-  </SafeAreaView>;
+  </SafeAreaView></ThemeContext.Provider>;
 }
 export default function App() { return <SafeAreaProvider><Monitor /></SafeAreaProvider>; }
-const s = StyleSheet.create({
+const createStyles = (c: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg }, body: { padding: 20, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, eyebrow: { color: c.brand, fontSize: 11, letterSpacing: 2 },
   title: { color: c.text, fontSize: 32, fontWeight: '700', marginTop: 7 }, subtitle: { color: c.muted, marginTop: 10, marginBottom: 24 },
@@ -154,5 +162,5 @@ const s = StyleSheet.create({
   sizeOptions: { flexDirection: 'row', gap: 10 }, sizeOption: { flex: 1, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 8 }, sizeOptionSelected: { borderColor: c.brand, backgroundColor: c.line },
   compactCard: { padding: 10, borderRadius: 10, marginBottom: 8 }, compactName: { fontSize: 13 }, compactCheck: { fontSize: 18 },
   compactValues: { marginVertical: 4 }, compactPrice: { fontSize: 20 }, compactChange: { fontSize: 14 },
-  warning: { color: '#f5c276', marginTop: 14, fontSize: 12, lineHeight: 20 }, footer: { color: c.muted, fontSize: 11, textAlign: 'center', marginTop: 16 },
+  warning: { color: c.warning, marginTop: 14, fontSize: 12, lineHeight: 20 }, footer: { color: c.muted, fontSize: 11, textAlign: 'center', marginTop: 16 },
 });

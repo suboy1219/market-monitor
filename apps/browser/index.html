@@ -6,9 +6,13 @@
     <meta name="theme-color" content="#0b1118" />
     <title>市场监控 · App 预览</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #080d13; }
+      html, body { margin: 0; height: 100%; background: #e7edf3; }
       body { display: flex; justify-content: center; font-family: system-ui, sans-serif; }
-      #root { display: flex; flex: 1; max-width: 480px; height: 100%; background: #0b1118; }
+      #root { display: flex; flex: 1; max-width: 480px; height: 100%; background: #f4f7fa; }
+      @media (prefers-color-scheme: dark) {
+        html, body { background: #080d13; }
+        #root { background: #0b1118; }
+      }
     </style>
   </head>
   <body>
