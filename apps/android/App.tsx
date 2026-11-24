@@ -118,7 +118,6 @@ function Monitor() {
         <Text style={s.muted}>小号一屏显示更多标的，大号更易阅读。选择后立即生效并自动保存，适用于指数和个股。</Text>
       </View>}
       {tab === 'stocks' ? <StockMonitor url={MARKET_API_URL} compact={compact} onEditStart={() => scroll.current?.scrollTo({ y: 0, animated: true })} /> : <>
-      <View style={s.summary}><Text style={s.summaryText}>已关注 {enabled.length} / {watchlist.length}</Text><Text style={s.muted}>前台每 {everySec} 秒更新</Text></View>
       <View style={s.toolbar}><Text style={s.name}>监控标的</Text><Pressable accessibilityRole="button" disabled={!ready} onPress={() => { setEditor({ originalKey: null }); setManageError(''); }}><Text style={s.buttonText}>添加标的</Text></Pressable></View>
       {editor && <IndexEditor key={editor.originalKey || 'add'} list={watchlist} originalKey={editor.originalKey} onSave={saveTarget} onCancel={() => { setEditor(null); setManageError(''); }} />}
       {!!manageError && <Text accessibilityRole="alert" style={s.warning}>{manageError}</Text>}
@@ -145,7 +144,6 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, eyebrow: { color: c.brand, fontSize: 11, letterSpacing: 2 },
   title: { color: c.text, fontSize: 32, fontWeight: '700', marginTop: 7 }, subtitle: { color: c.muted, marginTop: 10, marginBottom: 24 },
   tabs: { flexDirection: 'row', backgroundColor: c.panel, borderRadius: 10, padding: 4, gap: 4, marginBottom: 20 }, tab: { flex: 1, padding: 12, alignItems: 'center', borderRadius: 8 }, activeTab: { backgroundColor: c.line }, tabText: { color: c.brand, fontSize: 15, fontWeight: '600' },
-  summary: { padding: 16, borderRadius: 12, backgroundColor: c.panel, gap: 7 }, summaryText: { color: c.brand, fontSize: 18, fontWeight: '600' },
   muted: { color: c.muted, fontSize: 11, lineHeight: 18 }, toolbar: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 18 },
   button: { borderRadius: 8, padding: 10, backgroundColor: c.line, alignSelf: 'flex-start' }, buttonText: { color: c.brand, fontSize: 13 },
   card: { backgroundColor: c.panel, borderColor: c.line, borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 }, stale: { borderStyle: 'dashed' },
