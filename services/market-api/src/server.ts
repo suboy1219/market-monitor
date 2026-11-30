@@ -2,8 +2,11 @@ import { createServer, Server } from 'node:http';
 import { INDEX_CATALOG, MAX_STOCKS, mergeQuotes, normalizeStockSymbol, stockIdentity, parseStockSnapshot, QuoteMap, StockQuoteMap } from '@market-monitor/core';
 import { fetchProvider, ProviderResult } from './providers';
 import { fetchStockProvider, StockProvider } from './stocks';
+import { HistorySnapshot, normalizeHistoryRequest, parseHistorySnapshot } from '@market-monitor/core';
+import { fetchHistoryProvider, HistoryProvider } from './history';
 
-export function createMarketServer(provider: () => Promise<ProviderResult> = fetchProvider, stockProvider: StockProvider = fetchStockProvider): { server: Server; close: () => void } {
+export function createMarketServer(provider: () => Promise<ProviderResult> = fetchProvider, stockProvider: StockProvider = fetchStockProvider, historyProvider: HistoryProvider = fetchHistoryProvider): { server: Server; close: () => void } {
+  const historyCache = new Map<string, { snapshot?: HistorySnapshot; attempted: number; error: string; pending?: Promise<void> }>();
   let quotes: QuoteMap = {}, lastAttempt = 0, lastSuccess = 0;
   let everySec = 60, demo = false, pending: Promise<void> | undefined;
   let errors: string[] = [];
@@ -63,6 +66,42 @@ export function createMarketServer(provider: () => Promise<ProviderResult> = fet
     if (req.method !== 'GET') { res.writeHead(405, { Allow: 'GET' }); res.end(JSON.stringify({ error: 'method_not_allowed' })); return; }
     if (path === '/health') { res.end(JSON.stringify({ ok: true, service: 'market-monitor', lastSuccess, count: Object.keys(quotes).length })); return; }
     if (path === '/v1/indices/catalog') { res.end(JSON.stringify({ ok: true, indices: INDEX_CATALOG })); return; }
+    if (path === '/v1/history') {
+      let target;
+      try {
+        const params = requestUrl.searchParams;
+        if (['kind', 'id', 'range'].some(key => params.getAll(key).length !== 1) || params.getAll('refresh').length > 1 || (params.has('refresh') && params.get('refresh') !== '1')) throw new Error('invalid query');
+        target = normalizeHistoryRequest(params.get('kind'), params.get('id'), params.get('range'));
+      } catch { res.writeHead(400); res.end(JSON.stringify({ ok: false, error: '请指定有效标的与历史区间（1mo、3mo、6mo、1y）' })); return; }
+      const key = `${target.kind}:${target.id}:${target.range}`;
+      let entry = historyCache.get(key);
+      if (!entry) {
+        // Bound both settled cache entries and outstanding requests.
+        if (historyCache.size >= 100) {
+          const oldest = [...historyCache].find(([, value]) => !value.pending);
+          if (oldest) historyCache.delete(oldest[0]);
+          else { res.writeHead(503); res.end(JSON.stringify({ ok: false, error: '历史行情繁忙，请稍后重试' })); return; }
+        }
+        entry = { attempted: 0, error: '' }; historyCache.set(key, entry);
+      }
+      const cached = entry, request = target;
+      const ttl = cached.error ? 30000 : 300000;
+      if (!cached.pending && (requestUrl.searchParams.get('refresh') === '1' || Date.now() - cached.attempted >= ttl)) {
+        cached.attempted = Date.now();
+        cached.pending = Promise.resolve().then(async () => {
+          try {
+            const result = parseHistorySnapshot({ ok: true, ...await historyProvider(request) }, request);
+            if (!result.points.length) throw new Error('empty history');
+            cached.snapshot = result; cached.error = '';
+          } catch { cached.error = cached.snapshot ? '历史数据刷新失败，保留上次记录和原始日期。' : '暂未取得该标的的历史数据，请稍后重试。'; }
+          finally { cached.pending = undefined; }
+        });
+      }
+      await cached.pending;
+      res.writeHead(cached.snapshot ? 200 : 503);
+      res.end(JSON.stringify(cached.snapshot ? { ok: true, ...cached.snapshot, errors: cached.error ? [cached.error] : cached.snapshot.errors } : { ok: false, error: cached.error }));
+      return;
+    }
     if (path === '/v1/stocks') {
       let symbols: string[];
       try {

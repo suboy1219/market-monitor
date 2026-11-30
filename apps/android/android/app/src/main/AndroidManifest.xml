@@ -1,12 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
       android:name=".MainApplication"
       android:label="@string/app_name"
-      android:icon="@mipmap/ic_launcher"
-      android:roundIcon="@mipmap/ic_launcher_round"
+      android:icon="@mipmap/ic_market_monitor"
+      android:roundIcon="@mipmap/ic_market_monitor_round"
       android:allowBackup="false"
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
@@ -23,5 +26,18 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+      <activity android:name=".WidgetConfigActivity" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar" android:label="桌面行情配置">
+        <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+      </activity>
+      <activity android:name=".PriceAlertActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" android:label="价格提醒" android:windowSoftInputMode="adjustResize" />
+      <receiver android:name=".MarketWidgetProvider" android:exported="false" android:label="行情监控">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+          <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        </intent-filter>
+        <meta-data android:name="android.appwidget.provider" android:resource="@xml/market_widget_info" />
+      </receiver>
+      <service android:name=".MarketRefreshJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
     </application>
 </manifest>

@@ -1,5 +1,7 @@
 import { normalizeStockSymbol, parseStockSnapshot, stockIdentity, StockQuote } from '@market-monitor/core';
 import { getJson } from './providers';
+import { createPublicTransport, fetchPublicStocks, parseYahooStock } from '@market-monitor/public-market';
+export { parseYahooStock } from '@market-monitor/public-market';
 
 export interface StockProviderResult { quotes: StockQuote[]; everySec: number; demo: boolean; errors: string[] }
 export type StockProvider = (symbols: readonly string[]) => Promise<StockProviderResult>;
@@ -14,25 +16,9 @@ const samples: Record<string, [string, number, number]> = {
   '1211.HK': ['比亚迪股份', 110, 0.9], '0941.HK': ['中国移动', 80, -0.2],
   '1299.HK': ['友邦保险', 60, 0.4], '0388.HK': ['香港交易所', 350, -0.3],
 };
-const usExchanges = new Set(['NMS', 'NGM', 'NCM', 'NYQ', 'ASE', 'PCX', 'BTS']);
-
-export function parseYahooStock(symbol: string, raw: Record<string, any>): StockQuote {
-  const identity = stockIdentity(symbol);
-  const meta = raw.chart?.result?.[0]?.meta;
-  const exchangeMatches = identity.market === 'HK' ? meta?.exchangeName === 'HKG' : usExchanges.has(meta?.exchangeName);
-  if (!meta || meta.symbol !== identity.symbol || meta.currency !== identity.currency || meta.instrumentType !== 'EQUITY' || !exchangeMatches) {
-    throw new Error('Not a supported US/HK equity');
-  }
-  const last = meta.regularMarketPrice, previous = meta.chartPreviousClose ?? meta.previousClose;
-  if (typeof last !== 'number' || !Number.isFinite(last) || last <= 0 || typeof meta.regularMarketTime !== 'number') throw new Error('Missing stock quote');
-  const ref = typeof previous === 'number' && Number.isFinite(previous) && previous > 0 ? previous : null;
-  return { ...identity, name: meta.longName || meta.shortName || identity.symbol, last,
-    change: ref === null ? null : last - ref, changePct: ref === null ? null : (last / ref - 1) * 100,
-    ts: meta.regularMarketTime * 1000, source: `Yahoo ${meta.exchangeName} · 常规交易时段` };
-}
-
-export async function fetchStockProvider(symbols: readonly string[], env: NodeJS.ProcessEnv = process.env, loadJson = getJson): Promise<StockProviderResult> {
+export async function fetchStockProvider(symbols: readonly string[], env: NodeJS.ProcessEnv = process.env, loadJson = getJson, loadText = createPublicTransport().getText): Promise<StockProviderResult> {
   const mode = env.MARKET_PROVIDER || 'development', demo = mode === 'demo';
+  if (mode === 'development') return fetchPublicStocks(symbols, { getText: loadText, getJson: loadJson });
   const quotes: StockQuote[] = [], errors: string[] = [];
   if (!['demo', 'development'].includes(mode)) return { quotes, errors: ['当前行情模式未配置个股数据源'], everySec: 60, demo: false };
   // Bounded concurrency; quotes always retain the upstream regularMarketTime.

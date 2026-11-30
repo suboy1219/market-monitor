@@ -1,0 +1,9 @@
+﻿{
+    "selectedOption":  1,
+    "name":  "Market radar",
+    "source":  "market-monitor-option-01-radar-v1.png",
+    "master":  "market-monitor-icon-selected.png",
+    "masterSha256":  "daedc57db178cd7639d43313ec1566e834e21692ab5432b145679be20faf8f80",
+    "exportScript":  "scripts/prepare-android-icon.ps1",
+    "generation":  "Original image_gen design preserved; launcher resources are deterministic resizes."
+}

@@ -1,5 +1,12 @@
 {
-  "name": "@market-monitor/api", "version": "0.1.0", "private": true,
-  "scripts": { "build": "tsc -p tsconfig.json" },
-  "dependencies": { "@market-monitor/core": "0.1.0" }
+  "name": "@market-monitor/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@market-monitor/core": "0.1.0",
+    "@market-monitor/public-market": "0.1.0"
+  }
 }

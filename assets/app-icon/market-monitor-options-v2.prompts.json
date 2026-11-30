@@ -1,0 +1,30 @@
+{
+  "generator": "built-in image_gen",
+  "purpose": "Four alternative app icon designs for user selection",
+  "options": [
+    {
+      "number": 1,
+      "name": "市场雷达",
+      "file": "market-monitor-option-01-radar-v1.png",
+      "prompt": "Use case: logo-brand. Produce ONE finished square Android app icon for a Chinese market monitoring app. Single icon only, not a mockup, sheet, poster or multiple variants. Opaque full-bleed square background with no pre-cut outer corners. Bold distinctive silhouette and excellent readability at 48px. Keep the complete foreground symbol within the central 64% safe area for circular Android masks. Precise crisp vector-like contours with tasteful restrained depth. No watermark, phone frame, external shadow, decorative grid, currency symbols, brand logos or extra words. Design direction: MARKET RADAR. Deep petrol teal background (#073b40) with subtle radial depth. A broad ivory circular radar ring, one intentional opening at upper right, encloses three short clean vertical market-price bars. A luminous mint tracking dot sits in the upper-right opening. The bars and ring are composed as one strong, minimal, balanced emblem for continuous market observation. Rounded geometric strokes, calm premium utility aesthetic. No text, no sweeping radar beam, no thin hairlines, no neon haze."
+    },
+    {
+      "number": 2,
+      "name": "红绿 K 线",
+      "file": "market-monitor-option-02-candles-v1.png",
+      "prompt": "Use case: logo-brand. Produce ONE finished square Android app icon for a Chinese market monitoring app. Single icon only, not a mockup, sheet, poster or multiple variants. Opaque full-bleed square background with no pre-cut outer corners. Bold distinctive silhouette and excellent readability at 48px. Keep the complete foreground symbol within the central 64% safe area for circular Android masks. Precise crisp vector-like contours with tasteful restrained depth. No watermark, phone frame, external shadow, decorative grid, currency symbols, brand logos or extra words. Design direction: RED AND GREEN CANDLESTICKS. Warm off-white background (#f4f2ec). Center three large, beautifully proportioned financial candlesticks with softly rounded rectangular bodies and clear short thick wicks. Two rich emerald green candles (#098c68) and one coral red candle (#ed5961), staggered in a compact upward/downward rhythm, fill the central safe area. Very subtle dimensional beveling and a tiny soft grounded shadow, otherwise clean flat editorial design. Sophisticated Chinese stock-market tool, simple, recognizable and energetic. No chart line, no arrow, no text, no enclosing axes, no tiny details."
+    },
+    {
+      "number": 3,
+      "name": "行情之眼",
+      "file": "market-monitor-option-03-watch-eye-v1.png",
+      "prompt": "Use case: logo-brand. Produce ONE finished square Android app icon for a Chinese market monitoring app. Single icon only, not a mockup, sheet, poster or multiple variants. Opaque full-bleed square background with no pre-cut outer corners. Bold distinctive silhouette and excellent readability at 48px. Keep the complete foreground symbol within the central 64% safe area for circular Android masks. Precise crisp vector-like contours with tasteful restrained depth. No watermark, phone frame, external shadow, decorative grid, currency symbols, brand logos or extra words. Design direction: MARKET WATCH EYE. Rich saturated cobalt blue background (#214bc8), subtly deeper toward corners. A bold ivory abstract eye-shaped emblem, using two thick smooth arcs with generous clean negative space. At the center, a bright cyan circular iris contains a compact navy price trace with three deliberate turns. The eye should read immediately as watching and following market changes, geometric and elegant rather than realistic. Strong iconic proportions, contemporary Android utility identity. No realistic eyeball, eyelashes, human face, floating elements or text."
+    },
+    {
+      "number": 4,
+      "name": "极简「盯」字",
+      "file": "market-monitor-option-04-ding-v1.png",
+      "prompt": "Use case: logo-brand. Produce ONE finished square Android app icon for a Chinese market monitoring app. Single icon only, not a mockup, sheet, poster or multiple variants. Opaque full-bleed square background with no pre-cut outer corners. Bold distinctive silhouette and excellent readability at 48px. Keep the complete foreground symbol within the central 64% safe area for circular Android masks. Precise crisp vector-like contours with tasteful restrained depth. No watermark, phone frame, external shadow, decorative grid, currency symbols, brand logos or extra words. Design direction: CHINESE CHARACTER MONOGRAM. Deep warm vermilion red background (#bd373d) with a restrained rich tonal gradient. A single large warm ivory Chinese character centered, exact text: 盯 . Render the character accurately with a custom thick geometric rounded Chinese sans-serif construction, preserving the recognizable 目 radical on the left and 丁 on the right. Compact balanced typographic mark, confident and refined. A tiny deliberate square negative-space detail can evoke a market-monitoring screen within the left radical. Typography is the entire icon. No other text, no Latin letters, no graph, no currency symbols, no decorative seals, no calligraphy."
+    }
+  ]
+}

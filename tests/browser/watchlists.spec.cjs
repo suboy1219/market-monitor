@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 async function openIndices(page) {
   await page.goto('/');
   await expect(page.getByText('演示模式', { exact: false })).toBeVisible();
-  await expect(page.getByRole('checkbox')).toHaveCount(12);
+  await expect(page.getByTestId(/^index-card-/)).toHaveCount(12);
   await expect(page.getByRole('tab', { name: '指数', exact: true })).toHaveAttribute('aria-selected', 'true');
 }
 
@@ -13,16 +13,23 @@ async function openStocks(page) {
   await expect(page.getByRole('tab', { name: '个股', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: '指数', exact: true })).toHaveAttribute('aria-selected', 'false');
   await expect(page.getByText('还没有关注的股票', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+}
+
+async function editTarget(page, name) {
+  await page.getByRole('button', { name: `查看 ${name} 走势`, exact: true }).click();
+  await page.getByRole('button', { name: `编辑 ${name}`, exact: true }).click();
 }
 
 test('optional HK indices and stock presets can be added and survive reload with their units', async ({ page }) => {
   await openIndices(page);
-  await page.getByText('添加标的', { exact: true }).click();
-  await expect(page.getByRole('radio')).toHaveCount(6);
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '添加指数', exact: true }).click();
+  await expect(page.getByRole('radio')).toHaveCount(9);
   await page.getByRole('radio', { name: '恒生科技指数', exact: true }).click();
   await page.getByRole('button', { name: '保存标的', exact: true }).click();
   await expect(page.getByTestId('index-card-hstech')).toContainText('5,200.00');
-  await expect(page.getByRole('checkbox')).toHaveCount(13);
+  await expect(page.getByTestId(/^index-card-/)).toHaveCount(13);
   await page.getByRole('tab', { name: '个股', exact: true }).click();
   await page.getByRole('button', { name: '备选标的 · 美股 / 港股', exact: true }).click();
   await expect(page.getByRole('button', { name: /^添加备选 / })).toHaveCount(10);
@@ -47,23 +54,20 @@ test('optional HK indices and stock presets can be added and survive reload with
   await expect(card).toHaveCount(0); await expect(page.getByTestId('stock-card-AAPL')).toBeVisible();
 });
 
-test('index aliases and favorite selection survive reload while canonical identity remains visible', async ({ page }) => {
+test('index aliases survive reload while canonical identity remains visible without selection controls', async ({ page }) => {
   await openIndices(page);
-  await page.getByRole('button', { name: '编辑 恐慌指数 VIX', exact: true }).click();
+  await editTarget(page, '恐慌指数 VIX');
   await page.getByRole('textbox', { name: '指数显示名称', exact: true }).fill('我的恐慌');
   await page.getByRole('button', { name: '保存标的', exact: true }).click();
-  await expect(page.getByRole('button', { name: '编辑 我的恐慌', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '查看 我的恐慌 走势', exact: true })).toBeVisible();
   await expect(page.getByText('恐慌指数 VIX', { exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^我的恐慌 / })).toBeChecked();
-  await page.getByRole('checkbox', { name: /^我的恐慌 / }).uncheck();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText('只看关注', { exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText('演示模式', { exact: false })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^我的恐慌 / })).not.toBeChecked();
-  await page.getByText('只看关注', { exact: true }).click();
-  await expect(page.getByRole('checkbox')).toHaveCount(11);
-  await expect(page.getByRole('button', { name: '编辑 我的恐慌', exact: true })).toHaveCount(0);
-  await page.getByText('显示全部', { exact: true }).click();
-  await expect(page.getByRole('checkbox')).toHaveCount(12);
+  await expect(page.getByRole('button', { name: '查看 我的恐慌 走势', exact: true })).toBeVisible();
+  await expect(page.getByText('恐慌指数 VIX', { exact: true })).toBeVisible();
+  await expect(page.getByTestId(/^index-card-/)).toHaveCount(12);
 });
 
 test('an empty index list persists and catalog replacement keeps the new instrument identity', async ({ page }) => {
@@ -72,22 +76,23 @@ test('an empty index list persists and catalog replacement keeps the new instrum
   await expect(page.getByText('监控列表为空', { exact: false })).toBeVisible();
   await page.reload();
   await expect(page.getByText('监控列表为空', { exact: false })).toBeVisible();
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await page.getByText('添加标的', { exact: true }).click();
+  await expect(page.getByTestId(/^index-card-/)).toHaveCount(0);
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '添加指数', exact: true }).click();
   await page.getByRole('radio', { name: '恐慌指数 VIX', exact: true }).click();
   await page.getByRole('button', { name: '保存标的', exact: true }).click();
-  await page.getByRole('button', { name: '编辑 恐慌指数 VIX', exact: true }).click();
+  await editTarget(page, '恐慌指数 VIX');
   await page.getByRole('radio', { name: '黄金期货', exact: true }).click();
   await expect(page.getByRole('radio', { name: '黄金期货', exact: true })).toBeChecked();
   await expect(page.getByRole('radio', { name: '恐慌指数 VIX', exact: true })).not.toBeChecked();
   await page.getByRole('textbox', { name: '指数显示名称', exact: true }).fill('黄金观察');
+  await expect(page.getByText(/纽约黄金连续期货/)).toBeVisible();
   await page.getByRole('button', { name: '保存标的', exact: true }).click();
-  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await expect(page.getByTestId(/^index-card-/)).toHaveCount(1);
   await expect(page.getByText('黄金期货', { exact: true })).toBeVisible();
-  await expect(page.getByText('纽约黄金连续期货。', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: '编辑 黄金观察', exact: true })).toBeVisible();
-  await expect(page.getByRole('checkbox')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '查看 黄金观察 走势', exact: true })).toBeVisible();
+  await expect(page.getByTestId(/^index-card-/)).toHaveCount(1);
 });
 
 test('stock edits reject duplicates, preserve aliases and clear the previous ticker', async ({ page }) => {
@@ -100,8 +105,8 @@ test('stock edits reject duplicates, preserve aliases and clear the previous tic
   await expect(page.getByText('Apple', { exact: true })).toBeVisible();
   await ticker.fill('MSFT');
   await page.getByRole('button', { name: '添加股票', exact: true }).click();
-  await expect(page.getByRole('button', { name: '编辑 MSFT', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '编辑 AAPL', exact: true }).click();
+  await expect(page.getByRole('button', { name: '查看 MSFT 走势', exact: true })).toBeVisible();
+  await editTarget(page, 'AAPL');
   await ticker.fill('MSFT');
   await page.getByRole('button', { name: '保存股票', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('已在自选');
@@ -111,11 +116,11 @@ test('stock edits reject duplicates, preserve aliases and clear the previous tic
   await page.getByRole('button', { name: '保存股票', exact: true }).click();
   await expect(page.getByText('NVIDIA', { exact: true })).toBeVisible();
   await expect(page.getByText('苹果观察', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '编辑 AAPL', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '查看 AAPL 走势', exact: true })).toHaveCount(0);
   await page.reload();
   await page.getByRole('tab', { name: '个股', exact: true }).click();
   await expect(page.getByText('芯片观察', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^编辑 / })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /^查看 .+ 走势$/ })).toHaveCount(2);
   await page.getByRole('button', { name: '删除 NVDA', exact: true }).click();
   await page.getByRole('button', { name: '删除 MSFT', exact: true }).click();
   await page.reload();
@@ -144,7 +149,7 @@ test('app settings migrate legacy endpoints without losing preferences or mixing
     const prefs = 'market-monitor:preferences:v1';
     if (localStorage.getItem(prefs)) return;
     const url = 'http://retired-service.invalid';
-    localStorage.setItem(prefs, JSON.stringify({ url, watchlist: [{ key: 'vix', alias: '我的恐慌' }], enabled: ['vix'], cardSize: 'small' }));
+    localStorage.setItem(prefs, JSON.stringify({ url, watchlist: [{ key: 'vix', alias: '我的恐慌' }], enabled: ['vix'], cardSize: 'large' }));
     localStorage.setItem('market-monitor:snapshot:v1', JSON.stringify({ url, snapshot: {
       ok: true, quotes: [{ key: 'vix', last: 987, ts, source: 'retired source' }],
     } }));
@@ -161,10 +166,10 @@ test('app settings migrate legacy endpoints without losing preferences or mixing
   await expect(card).toContainText('—');
   await expect(card).not.toContainText('987');
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  await expect(page.getByRole('radio', { name: '小号', exact: true })).toBeChecked();
+  await expect(page.getByTestId('index-price-vix')).toHaveCSS('font-size', '20px');
+  await expect(page.getByRole('radio', { name: /大号|小号/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: '行情服务地址', exact: true })).toHaveCount(0);
   await expect(page.getByText('保存并连接', { exact: true })).toHaveCount(0);
-  await page.getByRole('radio', { name: '大号', exact: true }).check();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   available = true;
   await page.getByText('↻ 刷新', { exact: true }).click();
@@ -176,7 +181,8 @@ test('app settings migrate legacy endpoints without losing preferences or mixing
   await page.reload();
   await expect(card).toContainText('我的恐慌');
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  await expect(page.getByRole('radio', { name: '大号', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /大号|小号/ })).toHaveCount(0);
+  await expect(page.getByTestId('index-price-vix')).toHaveCSS('font-size', '20px');
 });
 
 test('themes follow system changes, preserve explicit choices and update editors and stock inputs', async ({ page }) => {
@@ -197,7 +203,7 @@ test('themes follow system changes, preserve explicit choices and update editors
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(app).toHaveCSS('background-color', 'rgb(244, 247, 250)');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
-  await page.getByRole('button', { name: '编辑 恐慌指数 VIX', exact: true }).click();
+  await editTarget(page, '恐慌指数 VIX');
   const input = page.getByRole('textbox', { name: '指数显示名称', exact: true });
   await input.fill('保留编辑内容');
   await expect(input).toHaveCSS('color', 'rgb(20, 37, 54)');

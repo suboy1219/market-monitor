@@ -4,6 +4,7 @@ const path = require('node:path');
 const { createMarketServer } = require('../services/market-api/dist/server');
 const { fetchProvider } = require('../services/market-api/dist/providers');
 const { fetchStockProvider } = require('../services/market-api/dist/stocks');
+const { fetchHistoryProvider } = require('../services/market-api/dist/history');
 
 const root = path.resolve(__dirname, '..');
 const assets = {
@@ -13,8 +14,9 @@ const assets = {
 };
 
 function createBrowserPreview(provider = () => fetchProvider({ ...process.env, MARKET_PROVIDER: process.env.MARKET_PROVIDER || 'demo' }),
-  stockProvider = symbols => fetchStockProvider(symbols, { ...process.env, MARKET_PROVIDER: process.env.MARKET_PROVIDER || 'demo' })) {
-  const api = createMarketServer(provider, stockProvider);
+  stockProvider = symbols => fetchStockProvider(symbols, { ...process.env, MARKET_PROVIDER: process.env.MARKET_PROVIDER || 'demo' }),
+  historyProvider = request => fetchHistoryProvider(request, { ...process.env, MARKET_PROVIDER: process.env.MARKET_PROVIDER || 'demo' })) {
+  const api = createMarketServer(provider, stockProvider, historyProvider);
   const server = createServer(async (req, res) => {
     const pathname = new URL(req.url || '/', 'http://localhost').pathname;
     if (pathname === '/health' || pathname.startsWith('/v1/')) {

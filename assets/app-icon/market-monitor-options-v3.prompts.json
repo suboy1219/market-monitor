@@ -1,0 +1,30 @@
+{
+  "generator": "built-in image_gen",
+  "purpose": "Additional icon concepts for user selection",
+  "options": [
+    {
+      "number": 5,
+      "name": "黑金行情",
+      "file": "market-monitor-option-05-black-gold-v1.png",
+      "prompt": "Use case: logo-brand. Create ONE refined Android app icon concept for a Chinese market-monitoring utility. Opaque full-bleed square image, one icon only, not a mockup or sheet. A clear distinctive compact symbol, generous negative space, extremely legible at 48px. All important foreground geometry stays inside the central 64% safe zone for round launcher masks. Crisp vector-like contours with subtle controlled depth. No letters, Chinese characters, currency signs, coins, decorative grids, phone frames, borders, watermark or exaggerated gloss. Direction: BLACK AND GOLD MARKET. Warm charcoal black background (#151515). Three thick satin-gold (#ddb66b) rectangular bars of deliberately different heights form one compact sculptural financial mark. A precise negative-space diagonal notch cut through the bars expresses price movement without an arrow. Restrained tactile metallic finish, nearly flat, quiet sophisticated financial-tool identity. Square-cut geometry with slightly softened corners, asymmetrical rhythm, visually balanced. No ring, no eye, no line-chart zigzag, no casino luxury ornaments or bright neon."
+    },
+    {
+      "number": 6,
+      "name": "橙色聚焦",
+      "file": "market-monitor-option-06-orange-focus-v1.png",
+      "prompt": "Use case: logo-brand. Create ONE refined Android app icon concept for a Chinese market-monitoring utility. Opaque full-bleed square image, one icon only, not a mockup or sheet. A clear distinctive compact symbol, generous negative space, extremely legible at 48px. All important foreground geometry stays inside the central 64% safe zone for round launcher masks. Crisp vector-like contours with subtle controlled depth. No letters, Chinese characters, currency signs, coins, decorative grids, phone frames, borders, watermark or exaggerated gloss. Direction: ORANGE FOCUS. Rich tangerine orange background (#ed642e). A bold ivory icon composed of four short rounded right-angle focus brackets enclosing one small dark burnt-orange circular point. The inner point has a single clean rising price stroke cut out in ivory, only two turns, readable even very small. Strong beautiful rounded geometry, distinctive utilitarian mark for focusing on the markets. Flat modern premium design with a little tonal depth. No camera illustration, lens rings, eye outline, chart axes or text."
+    },
+    {
+      "number": 7,
+      "name": "极简罗盘",
+      "file": "market-monitor-option-07-compass-v1.png",
+      "prompt": "Use case: logo-brand. Create ONE refined Android app icon concept for a Chinese market-monitoring utility. Opaque full-bleed square image, one icon only, not a mockup or sheet. A clear distinctive compact symbol, generous negative space, extremely legible at 48px. All important foreground geometry stays inside the central 64% safe zone for round launcher masks. Crisp vector-like contours with subtle controlled depth. No letters, Chinese characters, currency signs, coins, decorative grids, phone frames, borders, watermark or exaggerated gloss. Direction: MARKET COMPASS. Soft warm ivory background (#f5f1e8). One beautifully proportioned compact four-point compass symbol, deep forest green (#124e43) with a small vermilion red (#df5a47) northeast facet. Four short broad geometric tapered points surround a tiny square negative-space center. The mark is clean and memorable, like a considered modern editorial emblem, suggesting orientation through changing markets. Flat geometry, crisp edges with minimally softened tips, beautiful balance and calm simplicity. No circular dial, no letters, no tick marks, no travel map or ornamental starburst."
+    },
+    {
+      "number": 8,
+      "name": "紫色脉冲",
+      "file": "market-monitor-option-08-violet-pulse-v1.png",
+      "prompt": "Use case: logo-brand. Create ONE refined Android app icon concept for a Chinese market-monitoring utility. Opaque full-bleed square image, one icon only, not a mockup or sheet. A clear distinctive compact symbol, generous negative space, extremely legible at 48px. All important foreground geometry stays inside the central 64% safe zone for round launcher masks. Crisp vector-like contours with subtle controlled depth. No letters, Chinese characters, currency signs, coins, decorative grids, phone frames, borders, watermark or exaggerated gloss. Direction: VIOLET MARKET PULSE. Deep violet-to-indigo full-bleed background (#45268b to #24154d), rich but restrained. A single bold ivory horizontal pulse signal, rounded stroke with one tall central narrow peak and one short dip, traverses a compact soft lavender rounded diamond in the center. Signal shape resembles a stylized stream of market activity, geometric rather than medical ECG, with a tiny vivid lime observation dot at its right endpoint. A polished playful but professional utility app identity, strong silhouette and controlled minimal dimensional shading. No eye, no candlesticks, no arrow, no letter M, no excessive glowing effects."
+    }
+  ]
+}

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Market Monitor</string>
+    <string name="widget_description">在桌面查看指数与股票价格、涨跌和报价时间，支持刷新和自选标的。</string>
 </resources>

@@ -10,6 +10,10 @@ react {
     reactNativeDir = file("../../../../node_modules/react-native")
     codegenDir = file("../../../../node_modules/@react-native/codegen")
     cliFile = file("../../../../node_modules/react-native/cli.js")
+    // The workspace hoists the compiler outside the Android app's node_modules.
+    hermesCommand = file("../../../../node_modules/hermes-compiler/hermesc/%OS-BIN%/" +
+            (System.getProperty("os.name").toLowerCase().contains("windows") ? "hermesc.exe" : "hermesc")).absolutePath
+    extraPackagerArgs = ["--max-workers", "2"]
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
@@ -75,6 +79,13 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Signing credentials are local-only and must never enter source control or APK assets.
+def releaseSigningFile = rootProject.file('keystore.properties')
+def releaseSigning = new Properties()
+if (releaseSigningFile.exists()) {
+    releaseSigningFile.withInputStream { releaseSigning.load(it) }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -82,11 +93,11 @@ android {
 
     namespace "com.marketmonitor"
     defaultConfig {
-        applicationId "com.marketmonitor"
+        applicationId (project.findProperty("marketApplicationId") ?: "com.marketmonitor")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode 11
+        versionName "0.1.10"
     }
     signingConfigs {
         debug {
@@ -95,6 +106,14 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (releaseSigningFile.exists()) {
+                storeFile rootProject.file(releaseSigning.getProperty('storeFile'))
+                storePassword releaseSigning.getProperty('storePassword')
+                keyAlias releaseSigning.getProperty('keyAlias')
+                keyPassword releaseSigning.getProperty('keyPassword')
+            }
+        }
     }
     buildTypes {
         debug {
@@ -102,9 +121,7 @@ android {
             manifestPlaceholders = [usesCleartextTraffic: "true"]
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            // Release signing will be configured explicitly before publication.
+            signingConfig signingConfigs.release
             manifestPlaceholders = [usesCleartextTraffic: "false"]
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
@@ -112,7 +129,30 @@ android {
     }
 }
 
+tasks.register('validateReleaseSigning') {
+    doLast {
+        if (!releaseSigningFile.exists() || ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].any { !releaseSigning.getProperty(it) }) {
+            throw new GradleException('Release signing requires local android/keystore.properties.')
+        }
+        if (!rootProject.file(releaseSigning.getProperty('storeFile')).exists()) {
+            throw new GradleException('Release keystore file was not found.')
+        }
+    }
+}
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    dependsOn('validateReleaseSigning')
+}
+
+// Shared workspaces are outside the Android project root and may resolve through
+// node_modules links. Track their compiled inputs so an incremental release
+// cannot silently reuse a bundle from before a market adapter/core change.
+tasks.matching { it.name == 'createBundleReleaseJsAndAssets' }.configureEach {
+    inputs.dir(rootProject.file('../../../packages/core/dist')).withPropertyName('marketCoreBundleInputs')
+    inputs.dir(rootProject.file('../../../packages/public-market/dist')).withPropertyName('publicMarketBundleInputs')
+}
+
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 

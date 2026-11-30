@@ -73,7 +73,7 @@ test('Yahoo HK adapter checks exchange, equity identity and HKD currency', async
   assert.equal(result.key, 'HK:0700.HK'); assert.equal(result.currency, 'HKD'); assert.equal(result.last, 400); assert.equal(result.ts, ts * 1000);
   for (const patch of [{ currency: 'CNY' }, { currency: 'USD' }, { instrumentType: 'ETF' }, { exchangeName: 'NMS' }, { symbol: 'TCEHY' }]) assert.throws(() => parseYahooStock('0700.HK', data(patch)));
   let requested;
-  await fetchStockProvider(['00700'], { MARKET_PROVIDER: 'development' }, async url => { requested = url; return data({}); });
+  await fetchStockProvider(['00700'], { MARKET_PROVIDER: 'development' }, async url => { requested = url; return data({}); }, async () => '');
   assert.ok(requested.includes('/0700.HK?'));
 });
 
@@ -115,7 +115,7 @@ test('Yahoo adapter uses US equities and regular-session timestamp, never post-m
   const result = await fetchStockProvider(['AAPL', 'MSFT'], { MARKET_PROVIDER: 'development' }, async url => {
     if (url.includes('/MSFT?')) throw new Error('private access key must not leak');
     return data(meta);
-  });
+  }, async () => '');
   assert.equal(result.quotes.length, 1); assert.equal(result.quotes[0].ts, ts * 1000);
   assert.equal(result.errors.length, 1); assert.doesNotMatch(result.errors.join(), /private access key/);
   const demo = await fetchStockProvider(['AAPL', 'NOTREAL'], { MARKET_PROVIDER: 'demo' });
