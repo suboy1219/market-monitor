@@ -5,6 +5,15 @@ export interface PublicTransport {
 }
 const hosts = new Set(['qt.gtimg.cn', 'hq.sinajs.cn', 'api.coingecko.com', 'production.dataviz.cnn.io', 'api.alternative.me', 'query1.finance.yahoo.com', 'web.ifzq.gtimg.cn', 'api.coinlore.net', 'cdn.jsdelivr.net', 'stock2.finance.sina.com.cn', 'vip.stock.finance.sina.com.cn', 'cdn.cboe.com']);
 
+// Shared by fetch and platform-native transports; never broaden this in a client.
+export function assertPublicMarketUrl(url: string): void {
+  const host = /^https:\/\/([a-z0-9.-]+)(?:[/?][^\s\\#]*)?$/.exec(url)?.[1];
+  const currencyHost = host && /^(latest|\d{4}-\d{2}-\d{2})\.currency-api\.pages\.dev$/.test(host);
+  if (!host || (!hosts.has(host) && !currencyHost)) throw new Error('Unsupported public market source');
+  if (host === 'cdn.jsdelivr.net' && !/^https:\/\/cdn\.jsdelivr\.net\/npm\/@fawazahmed0\/currency-api@(latest|\d{4}-\d{2}-\d{2})\/v1\/currencies\/(usdt|usdc)\.min\.json$/.test(url)) throw new Error('Unsupported public market source');
+  if (currencyHost && !/^https:\/\/(latest|\d{4}-\d{2}-\d{2})\.currency-api\.pages\.dev\/v1\/currencies\/(usdt|usdc)\.min\.json$/.test(url)) throw new Error('Unsupported public market source');
+}
+
 // Portable HTTPS transport. No Node APIs, private adapters, credentials or local
 // service addresses belong in this package, which is also bundled into Android.
 export function createPublicTransport(signal?: AbortSignal, deadline?: (ms: number) => Promise<never>): PublicTransport {
@@ -12,11 +21,7 @@ export function createPublicTransport(signal?: AbortSignal, deadline?: (ms: numb
     // Accept only literal HTTPS hostnames and a path/query, with no authority
     // credentials, port, backslash or fragment. RN's partial URL implementation
     // appends slashes and can misread npm's path "@" as authority credentials.
-    const host = /^https:\/\/([a-z0-9.-]+)(?:[/?][^\s\\#]*)?$/.exec(url)?.[1];
-    const currencyHost = host && /^(latest|\d{4}-\d{2}-\d{2})\.currency-api\.pages\.dev$/.test(host);
-    if (!host || (!hosts.has(host) && !currencyHost)) throw new Error('Unsupported public market source');
-    if (host === 'cdn.jsdelivr.net' && !/^https:\/\/cdn\.jsdelivr\.net\/npm\/@fawazahmed0\/currency-api@(latest|\d{4}-\d{2}-\d{2})\/v1\/currencies\/(usdt|usdc)\.min\.json$/.test(url)) throw new Error('Unsupported public market source');
-    if (currencyHost && !/^https:\/\/(latest|\d{4}-\d{2}-\d{2})\.currency-api\.pages\.dev\/v1\/currencies\/(usdt|usdc)\.min\.json$/.test(url)) throw new Error('Unsupported public market source');
+    assertPublicMarketUrl(url);
     const controller = new AbortController(), abort = () => controller.abort();
     if (signal?.aborted) throw Object.assign(new Error('Request aborted'), { name: 'AbortError' });
     signal?.addEventListener('abort', abort);

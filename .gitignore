@@ -20,3 +20,12 @@ keystore.properties
 project.private.config.json
 apps/wechat/miniprogram/shared/
 apps/vscode/bundled/
+apps/harmony/entry/src/main/ets/generated/
+.hvigor/
+.preview/
+oh_modules/
+*.hap
+*.app
+*.p12
+*.p7b
+*.cer

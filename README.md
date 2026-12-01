@@ -1,6 +1,14 @@
 # Market Monitor
 
-从 CPG 抽出的独立跨平台盯盘项目。第一阶段迁移指数监控，覆盖 Android、微信小程序和 VS Code。三端共享基础指数目录、精度、涨跌单位、响应校验与过期判断；各端可限制自己的展示目录。
+从 CPG 抽出的独立跨平台盯盘项目。已发布 Android，微信小程序和 VS Code 已有实现，HarmonyOS NEXT 原生端正在接入。各端共享基础指数目录、精度、涨跌单位、响应校验与过期判断；各端可限制自己的展示目录。
+
+## 鸿蒙接入进度（2026-12-01）
+
+- 已建立 `apps/harmony`：HarmonyOS NEXT / ArkTS / ArkUI / Stage 工程骨架，最低兼容 HarmonyOS 5.0.0（API 12）。目前目标 SDK 也暂设 API 12，设备联调及上架前根据实际 SDK 和发布要求调整。
+- 首阶段实现指数列表、18 项目录的添加/移除、手动与前台每 60 秒刷新、返回前台刷新、Preferences 本地保存与报价缓存。空列表可持久保存；请求失败、较旧响应不会改写已有报价的源时间。退到后台停止定时刷新、取消网络请求。
+- 直接复用 `core` 和 `public-market`，由构建脚本生成 ES 模块与类型声明；ArkTS 使用原生 HTTP 和字符串边界接入，不加载 React Native 或私有服务。原生 HTTP 使用共享 HTTPS 来源校验、GB18030/UTF-8 解码、单请求 8 秒与单轮 18 秒上限。
+- 已使用 DevEco Studio 26.0.1.450 完成 ArkTS 原生编译，并生成设备调试签名，安装到 USB 连接的 HUAWEI MatePad Mini（API 26）。真机已显示 VIX 现货、NQ 连续期货、CNN 情绪与 BTC 报价、源时间和偏旧提示；修复首次取数后卡片仍显示占位值的列表复用问题，验证进程重启恢复缓存与标的选择。公开源仍可能超时，缺失时保留旧值。
+- 鸿蒙端目前为指数页开发调试版，尚未发布；个股自选、历史走势、主题、桌面卡片及价格提醒尚未接入。签名构建工程位于被 Git 忽略的 `output/harmony-device`，源码工程保留空签名配置，证书与私钥不入库。
 
 已增加美股、港股个股自选监控：浏览器与 Android 使用「指数 / 个股」页签，微信小程序从指数页进入「股票自选」，VS Code 提供独立「股票自选」侧栏。各端支持备选目录、手动添加/移除代码、本地保存自选、手动和前台定时刷新；共享股票身份、USD/HKD 单位、源时间和缓存合并规则。
 
@@ -62,6 +70,7 @@
 ```text
 apps/
   android/                 React Native Android 项目
+  harmony/                 HarmonyOS NEXT ArkTS/ArkUI 原生工程骨架
   browser/                 复用 Android 页面和核心的本地浏览器预览
   wechat/                  原生微信小程序
   vscode/                  VS Code 侧栏和状态栏插件
@@ -78,10 +87,12 @@ tests/                     核心、HTTP 服务与客户端集成测试
 flowchart TD
   Providers[行情数据源适配器] --> API[独立 Market API]
   Providers --> Android[Android 直连 HTTPS]
+  Providers --> Harmony[鸿蒙 NEXT 直连 HTTPS]
   API --> WeChat[微信小程序]
   API --> VSCode[VS Code 插件]
   Core[共享指数核心] -.-> API
   Core -.-> Android
+  Core -.-> Harmony
   Core -.-> WeChat
   Core -.-> VSCode
 ```
@@ -97,7 +108,7 @@ npm.cmd run check
 npm.cmd test
 ```
 
-`check` 构建共享核心、行情服务和插件，检查 Android TypeScript，并验证小程序 JS/JSON。不会构建 APK。首次安装或修改核心后，需要运行 `npm.cmd run build`，让三个客户端取得共享核心的最新版本。
+`check` 构建共享核心、行情服务和插件，检查 Android TypeScript，验证小程序 JS/JSON，并生成、检查鸿蒙共享模块和工程 JSON。不会构建 APK 或 HAP，也不等于鸿蒙 ArkTS 编译通过。首次安装或修改核心后，需要运行对应客户端的准备命令，让客户端取得共享核心的最新版本。
 
 真实行情源诊断单独运行：
 
@@ -198,6 +209,17 @@ CNN 情绪和 Alternative.me 加密情绪仍依赖海外源，普通网络下无
 本机 USB 真机联调前，在运行 Android 命令的 PowerShell 中设置 `$env:ANDROID_HOME='D:\Android\Sdk'`，并将 `$env:Path="$env:ANDROID_HOME\platform-tools;$env:Path"` 加入当前终端的工具路径。连接并由用户在手机上允许 USB 调试后，用 `adb devices` 确认状态为 `device`；如有多台设备，后续命令用 `adb -s <设备序列号>` 指定目标。调试包可通过 `adb reverse tcp:8081 tcp:8081` 转发 Metro；Release 安装包内置 JS，无需端口转发。只有明确要求运行到设备时才执行上述 `run:android` 编译安装步骤。
 
 支持：监控列表管理、手动/下拉刷新、前台定时刷新、切回前台刷新、本地设置与最近快照、逐项数据时间和过期标记。Android 和浏览器的标的卡片提供走势图标，点击打开可刷新、关闭的弹窗：线型图显示区间涨跌、最高/最低与截至日期，历史列表按日期倒序并以每页 10 条翻页，底部切换 1 月、3 月、6 月和 1 年。原编辑/改名入口保留在弹窗底部。历史服务不可用时提示重试；切换标的或区间会取消旧请求。Android 另支持桌面小组件和本机价格通知，设置入口见上方 0.1.10 说明。
+
+## HarmonyOS NEXT
+
+工程目录为 `apps/harmony`，接入流程、范围及原生验收清单见 [鸿蒙开发说明](apps/harmony/README.md)。先生成共享模块，再用 DevEco Studio 打开工程：
+
+```powershell
+npm.cmd run prepare:harmony
+npm.cmd run check:harmony
+```
+
+两条命令均不编译或打包 HAP。工程不包含开发者证书、签名密钥或设备授权，也不依赖电脑行情服务；首次启动需在设备上验证公开行情源实际可达性。
 
 ## 微信小程序
 
