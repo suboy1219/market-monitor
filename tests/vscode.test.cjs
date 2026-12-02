@@ -18,6 +18,10 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
       registerTreeDataProvider(id, value) { provider = value; trees.set(id, value); return { dispose() {} }; },
       createStatusBarItem() { const item = { show() {}, dispose() { this.disposed = true; } }; bars.push(item); return item; },
       async showQuickPick(items, options) {
+        if (options.title === '添加股票：美股七姐妹或手动输入') {
+          const expected = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'GOOGL', 'META'].filter(symbol => !(state.get('stocks.watchlist') || []).includes(symbol));
+          assert.deepEqual(Array.from(items, item => item.symbol).filter(Boolean), expected);
+        }
         if (picks.length) {
           const selection = picks.shift();
           return options.canPickMany ? items.filter(row => selection.includes(row.key || row.symbol)) : items.find(row => (row.key || row.symbol) === selection);
@@ -73,7 +77,7 @@ test('VS Code extension runs bundled core without workspace dependency and dispo
   assert.equal(state.get('stocks.watchlist').length, 0);
   assert.equal(trees.get('marketMonitor.stocks').getChildren()[0].label, '添加股票自选');
   await commands.get('marketMonitor.indices.remove')({ id: 'gold' });
-  picks.push('0700.HK'); await commands.get('marketMonitor.stocks.add')();
+  picks.push(''); inputs.push('0700.HK'); await commands.get('marketMonitor.stocks.add')();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(state.get('stocks.watchlist')[0], '0700.HK');
   assert.match(trees.get('marketMonitor.stocks').getChildren()[1].label, /0700\.HK  200\.000 HKD/);

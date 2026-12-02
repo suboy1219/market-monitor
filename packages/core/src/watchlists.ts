@@ -4,6 +4,14 @@ import { addStock, normalizeStockSymbol, normalizeStockWatchlist } from './stock
 export interface IndexWatchItem { key: string; alias: string }
 export type StockAliases = Record<string, string>;
 
+// Move by identity so a late drag event cannot move a different instrument.
+export function moveWatchItem<T>(items: readonly T[], source: string, target: string, keyOf: (item: T) => string): T[] {
+  const next = [...items], from = next.findIndex(item => keyOf(item) === source), to = next.findIndex(item => keyOf(item) === target);
+  if (from < 0 || to < 0 || from === to) return next;
+  next.splice(to, 0, next.splice(from, 1)[0]);
+  return next;
+}
+
 export function validateDisplayName(value: unknown): string {
   if (typeof value !== 'string') throw new Error('显示名称格式不正确');
   const name = value.trim();

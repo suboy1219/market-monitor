@@ -4,7 +4,7 @@ export const MAX_STOCKS = 20;
 export const STOCK_EXAMPLES = ['AAPL', 'MSFT', 'NVDA'] as const;
 export type StockMarket = 'US' | 'HK';
 export interface StockPreset { symbol: string; name: string; market: StockMarket; currency: 'USD' | 'HKD' }
-export const STOCK_CATALOG: readonly StockPreset[] = [
+export const STOCK_RECOMMENDATIONS: readonly StockPreset[] = [
   { symbol: 'AAPL', name: '苹果', market: 'US', currency: 'USD' },
   { symbol: 'MSFT', name: '微软', market: 'US', currency: 'USD' },
   { symbol: 'NVDA', name: '英伟达', market: 'US', currency: 'USD' },
@@ -12,6 +12,10 @@ export const STOCK_CATALOG: readonly StockPreset[] = [
   { symbol: 'AMZN', name: '亚马逊', market: 'US', currency: 'USD' },
   { symbol: 'GOOGL', name: '谷歌 A 类', market: 'US', currency: 'USD' },
   { symbol: 'META', name: 'Meta', market: 'US', currency: 'USD' },
+];
+// Keep provider metadata for manually added stocks separate from recommendations.
+export const STOCK_CATALOG: readonly StockPreset[] = [
+  ...STOCK_RECOMMENDATIONS,
   { symbol: 'BRK-B', name: '伯克希尔 B 类', market: 'US', currency: 'USD' },
   { symbol: 'AMD', name: 'AMD', market: 'US', currency: 'USD' },
   { symbol: 'NFLX', name: '奈飞', market: 'US', currency: 'USD' },

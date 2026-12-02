@@ -2,6 +2,23 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const core = require('../packages/core/dist');
 
+test('moving watch items preserves identity, aliases and quote source times in both directions', () => {
+  const list = [{ key: 'vix', alias: '恐慌' }, { key: 'gold', alias: '' }, { key: 'dxy', alias: '美元' }];
+  const reordered = core.moveWatchItem(list, 'vix', 'dxy', item => item.key);
+  assert.deepEqual(reordered.map(item => item.key), ['gold', 'dxy', 'vix']);
+  assert.equal(reordered[2], list[0]);
+  assert.deepEqual(list.map(item => item.key), ['vix', 'gold', 'dxy']);
+  assert.deepEqual(core.moveWatchItem(reordered, 'vix', 'gold', item => item.key), list);
+  for (const [from, to] of [['missing', 'gold'], ['vix', 'missing'], ['vix', 'vix']]) {
+    assert.deepEqual(core.moveWatchItem(list, from, to, item => item.key), list);
+  }
+  assert.deepEqual(core.moveWatchItem([], 'vix', 'gold', item => item.key), []);
+  const quotes = { vix: { key: 'vix', last: 18.5, ts: 1234, source: 'fixture' } };
+  const rows = core.buildManagedIndexRows(quotes, ['vix', 'gold', 'dxy'], reordered);
+  assert.equal(rows[2].name, '恐慌'); assert.equal(rows[2].priceText, '18.50'); assert.equal(quotes.vix.ts, 1234);
+  assert.deepEqual(core.moveWatchItem(['AAPL', '0700.HK', 'MSFT'], 'MSFT', 'AAPL', symbol => symbol), ['MSFT', 'AAPL', '0700.HK']);
+});
+
 test('index list migration preserves defaults while an explicitly empty list survives reload', () => {
   assert.equal(core.normalizeIndexWatchlist(undefined).length, 12);
   assert.deepEqual(core.normalizeIndexWatchlist(JSON.parse(JSON.stringify([]))), []);

@@ -1,12 +1,10 @@
 import { normalizeStockSymbol, parseStockSnapshot, stockIdentity, STOCK_CATALOG, StockQuote } from '@market-monitor/core';
 import { createPublicTransport, PublicTransport } from './network';
+import { tencentEquityCode, tencentStockCode, tencentStockFields } from './tencentStocks';
 export interface PublicStockResult { quotes: StockQuote[]; everySec: number; demo: boolean; errors: string[] }
 
 const usExchanges = new Set(['NMS', 'NGM', 'NCM', 'NYQ', 'ASE', 'PCX', 'BTS']);
 const knownStocks = new Map(STOCK_CATALOG.map(item => [item.symbol, item]));
-function tencentCode(symbol: string): string {
-  return symbol.endsWith('.HK') ? `hk${symbol.slice(0, -3).padStart(5, '0')}` : `us${symbol.replace('-', '.')}`;
-}
 
 function sourceTime(value: string, us: boolean): number {
   const local = value.replace(/\//g, '-').replace(' ', 'T');
@@ -34,25 +32,18 @@ function sourceTime(value: string, us: boolean): number {
 export function parseTencentStocks(text: string, symbols: readonly string[]): StockQuote[] {
   const quotes: StockQuote[] = [];
   for (const symbol of symbols) {
-    const preset = knownStocks.get(symbol);
-    // The text feed has no instrumentType. Restrict it to verified equity
-    // presets; arbitrary symbols still use Yahoo's equity/currency validation.
-    if (!preset) continue;
-    const code = tencentCode(symbol), prefix = `v_${code}="`, start = text.indexOf(prefix);
-    if (start < 0) continue;
-    const end = text.indexOf('"', start + prefix.length);
-    if (end < 0) continue;
-    const fields = text.slice(start + prefix.length, end).split('~'), us = preset.market === 'US';
-    const expected = us ? symbol.replace('-', '.') : symbol.slice(0, -3).padStart(5, '0');
-    if (us ? fields[0] !== '200' || !['.OQ', '.N', '.A', '.P', '.K'].some(suffix => fields[2] === expected + suffix) || fields[35] !== 'USD'
-      : fields[0] !== '100' || fields[2] !== expected || fields[75] !== 'HKD') continue;
+    const identity = stockIdentity(symbol), us = identity.market === 'US';
+    const fields = tencentStockFields(text, symbol);
+    if (!fields || fields[0] !== (us ? '200' : '100')) continue;
     const last = Number(fields[3]), previous = Number(fields[4]);
     if (!fields[3] || !Number.isFinite(last) || last <= 0) continue;
     const ref = fields[4] && Number.isFinite(previous) && previous > 0 ? previous : null;
     try {
-      quotes.push(...parseStockSnapshot({ ok: true, quotes: [{ ...stockIdentity(symbol), name: preset.name, last,
+      tencentEquityCode(symbol, fields);
+      const sourceName = fields[1]?.includes('\ufffd') ? (us ? fields[46] : '') : fields[1];
+      quotes.push(...parseStockSnapshot({ ok: true, quotes: [{ ...identity, name: knownStocks.get(symbol)?.name || sourceName || symbol, last,
         change: ref === null ? null : last - ref, changePct: ref === null ? null : (last / ref - 1) * 100,
-        ts: sourceTime(fields[30] || '', us), source: `Tencent ${fields[2]} · ${preset.currency} · 源时间 ${us ? 'America/New_York' : 'UTC+8'}` }] }, [symbol]).quotes);
+        ts: sourceTime(fields[30] || '', us), source: `Tencent ${fields[2]} · ${identity.currency} · 源时间 ${us ? 'America/New_York' : 'UTC+8'}` }] }, [symbol]).quotes);
     } catch { /* A malformed row cannot discard another equity or invent a time. */ }
   }
   return quotes;
@@ -76,9 +67,8 @@ export function parseYahooStock(symbol: string, raw: Record<string, any>): Stock
 export async function fetchPublicStocks(symbols: readonly string[], transport: PublicTransport = createPublicTransport()): Promise<PublicStockResult> {
   const normalized = [...new Set(symbols.map(symbol => normalizeStockSymbol(symbol)))];
   const quotes: StockQuote[] = [], errors: string[] = [];
-  const domestic = normalized.filter(symbol => knownStocks.has(symbol));
-  if (domestic.length) {
-    try { quotes.push(...parseTencentStocks(await transport.getText(`https://qt.gtimg.cn/q=${domestic.map(tencentCode).join(',')}`), domestic)); }
+  if (normalized.length) {
+    try { quotes.push(...parseTencentStocks(await transport.getText(`https://qt.gtimg.cn/q=${normalized.map(tencentStockCode).join(',')}`), normalized)); }
     catch { /* Keep Yahoo as a per-symbol fallback when the domestic feed fails. */ }
   }
   const pending = normalized.filter(symbol => !quotes.some(quote => quote.symbol === symbol));

@@ -5,12 +5,16 @@
 ## 当前范围
 
 - 指数首页复用完整 18 项目录，默认 12 项；设置内添加/移除，支持保存空列表。
+- Pad 横屏且应用可用宽度至少 840vp 时自动显示左右两栏：左指数、右个股，两栏独立滚动。竖屏及较窄分屏/悬浮窗切换为“指数 / 个股”标签；调整窗口时保持组件、管理状态和输入内容。
+- 个股自选复用共享美股/港股代码规范和行情解析器，仅推荐美股七姐妹：AAPL、MSFT、NVDA、TSLA、AMZN、GOOGL、META；支持输入代码、添加/移除、最多 20 只。初始为空，独立保存自选与最近报价，USD/HKD 各用原币种。使用公开 HTTPS 源，无演示报价或电脑服务依赖。
 - 原生 HTTP 直连公开 HTTPS 源，复用共享解析器和身份、单位校验；不依赖开发电脑服务。
-- 手动刷新、每 60 秒前台刷新、返回前台刷新；退到后台取消请求，不开展后台轮询。
+- 手动刷新、每轮请求结束后 60 秒前台刷新、返回前台刷新；指数和个股分别显示逐秒倒计时，请求时显示“更新中…”，手动刷新及失败后均重新计时。拖动到期显示“松手后刷新”，空列表显示添加提示；退到后台取消请求并停止定时器，不开展后台轮询。
 - Preferences 保存选择和最近报价；源日期/时间按 UTC+8 展示，偏旧报价和日度参考价明确标记。失败及较旧响应保留已有报价与源时间。
 - 本地读取失败时保留原记录并显示重试；本地保存成功后才提交选择变更。
+- 指数和个股列表支持长按卡片拖动排序，松手保存，重启后恢复；两栏分别排序，拖到列表边缘由原生列表自动滚动。刷新期间仍可排序，按住卡片显示高亮；触摸期间冻结行展示，避免报价返回时打断手势。刷新和排序通过写入队列，分别基于最新已保存状态提交，失败不提交该次变更，也不阻断后续保存。旧指数选择迁移为独立顺序字段，后续刷新、添加和移除保留自定义排列，报价与源时间不因排序改变。
+- 顶部「亮色 / 暗色」切换同时更新指数、个股、管理列表与原生控件；默认亮色，独立保存主题选择，重启恢复。保存失败保留当前主题并提示重试。
 
-后续接入个股自选、历史走势图、主题，再分别实现鸿蒙桌面卡片和通知。Android 小组件、JobScheduler、Headless JS 和签名配置不适用于本工程；这些能力需要单独适配和设备验收。
+后续接入历史走势图，再分别实现鸿蒙桌面卡片和通知。Android 小组件、JobScheduler、Headless JS 和签名配置不适用于本工程；这些能力需要单独适配和设备验收。
 
 ## 共享逻辑边界
 
@@ -50,7 +54,7 @@ node $devecoCli device list
 
 ## 验证边界与下一步
 
-`npm.cmd run check:harmony` 验证边界层 TypeScript、共享 JS 生成、工程 JSON 和依赖隔离。`node --test tests/harmony.test.cjs` 用真实字段布局的固定样例验证身份、单位、源时间、部分成功、失败保留和空列表恢复，并以 SDK 替身验证原生 HTTP 适配代码的解码、超时与资源释放；它不验证 ArkTS 编译及真实原生 API。
+`npm.cmd run check:harmony` 验证边界层 TypeScript、共享 JS 生成、工程 JSON 和依赖隔离。`node --test tests/harmony.test.cjs tests/public-stocks.test.cjs` 用真实字段布局的固定样例验证指数/个股身份、币种、源时间、部分成功、失败保留、空列表恢复、自选上限和双栏尺寸条件，并以 SDK 替身验证原生 HTTP 适配代码的解码、超时与资源释放；它不验证 ArkTS 编译及真实原生 API。
 
 首次设备验收需要完成以下项目：
 
@@ -58,8 +62,20 @@ node $devecoCli device list
 - 真机网络加载真实报价；VIX 是现货、NQ 是连续期货、美债是收益率、情绪变化为点、USDT/USDC 为各自 CNY 参考价。源不可达时显示缺失，不能切演示数据。
 - 添加/移除后重启恢复；移除全部后仍为空；断网重启恢复旧报价与源时间；本地读写失败不覆盖配置。
 - 退到后台停止请求和定时器，返回前台刷新；部分数据源超时仍显示成功部分，无句柄泄漏或崩溃。
-- 上述通过后再推进个股和历史；应用图标、名称、Bundle ID、目标 SDK、签名和发布材料在上架前确认。当前图标为开发占位图，尚未做发行设计。
+- 上述通过后继续推进历史；应用图标、名称、Bundle ID、目标 SDK、签名和发布材料在上架前确认。当前图标为开发占位图，尚未做发行设计。
 
 本次真机已验证：签名构建和覆盖安装成功、应用启动正常，VIX/NQ/CNN/BTC 的真实行情及源时间可见；源失败会显示缺失提示，CNN 后续请求成功后可补齐；BTC 的较旧聚合快照继续按原时间标旧。修复 ArkUI `ForEach` 仅按标的键复用卡片导致的首次取数不更新问题，现按展示内容变化重建卡片。强制停止后重新打开可在刷新期间恢复缓存和原时间；移除 VIX 后重启仍保持移除，验收结束恢复原默认选择。未完成断网设备测试、读写故障注入、API 12 真机、竖屏及长时间前后台压力验收。
 
-工程约定参考华为官方[构建配置](https://developer.huawei.com/consumer/en/doc/harmonyos-guides-V5/ide-hvigor-build-profile-V5/)、[ArkTS 语言边界](https://developer.huawei.com/consumer/en/doc/doccenter-getting-started/arkts-more-cases)、[HTTP API](https://developer.huawei.com/consumer/en/doc/doccenter-references/api/js-apis-http)和[Preferences API](https://developer.huawei.com/consumer/en/doc/doccenter-references/api/js-apis-data-preferences)。
+2026-12-02 双栏与个股验收：`npm.cmd run check`、上述 15 项测试、DevEco 原生 ArkTS 签名编译均通过，并在同一 MatePad 覆盖安装。全屏横屏确认左右两栏；右侧管理列表独立滚动，左侧保持原位置；缩为窄悬浮窗后自动出现标签页，可切换至个股且管理状态保留，恢复全屏后重新显示双栏。添加 AAPL、0700.HK 后分别取得腾讯真实 USD/HKD 报价及原始源时间；强制停止并重启后自选及缓存保留。移除两只测试股票后再次重启，仍为空列表；验收结束恢复全屏和原有自选。物理横竖屏旋转、分屏拖动、原生存储故障注入及长时间压力仍待验证，不能将窄悬浮窗验证等同于全部形态验收。
+
+2026-12-02 主题验收：`npm.cmd run check`、98 项单元测试、DevEco 原生 ArkTS 签名编译通过，并在同一 MatePad 覆盖安装。全屏双栏下，亮色/暗色均覆盖报价、管理列表、七姐妹推荐按钮、输入框及原生控件；切换时保留未提交代码，分别强制停止并重启后恢复两种主题。主题存储失败的缓存回滚、读取失败与重试通过 SDK 替身测试；设备故障注入及 API 12 主题表现仍待验证。验收后清理临时输入，返回亮色监控页，保留原有 NVDA/TSLA 自选。
+
+2026-12-02 排序验收：`npm.cmd run check`、101 项单元测试和 DevEco 原生签名编译通过；校验源码与签名工程一致后，在同一 MatePad 覆盖安装并启动。真机分别交换 VIX/CNN、NVDA/TSLA 的顺序，强制停止并重启后仍保持新顺序，再通过反向拖动恢复原排列，第二次重启确认恢复结果持久化。保留原有 NVDA/TSLA 自选、主题及行情缓存。旧指数记录迁移、增删和刷新保留顺序、空列表、无效目标及报价源时间由固定样例测试覆盖；API 12 真机、原生保存故障注入和长时间拖动边缘滚动尚待设备验收。
+
+2026-12-02 长按无响应修复：移除刷新期间将 `onMove` 设为 `undefined` 的条件，排序回调始终保持注册；用 `SavedMarketState` 串行处理刷新与排序的持久化，手指按住期间不重建行情行。`npm.cmd run check`、104 项单元测试、DevEco 原生签名编译通过并覆盖安装。真机确认显示“处理中…”时仍可长按换位，刷新完成不会覆盖顺序；重启后指数和个股顺序保持，启动刷新期间也能反向拖动。另用底层触摸注入模拟按住标的名称 700ms 后拖动、松手，验证双向换位；验收结束恢复原有排列。并发刷新/排序的两种完成顺序、保存失败后继续刷新和再次排序已由回归测试覆盖。
+
+工程约定参考华为官方[构建配置](https://developer.huawei.com/consumer/en/doc/harmonyos-guides-V5/ide-hvigor-build-profile-V5/)、[ArkTS 语言边界](https://developer.huawei.com/consumer/en/doc/doccenter-getting-started/arkts-more-cases)、[HTTP API](https://developer.huawei.com/consumer/en/doc/doccenter-references/api/js-apis-http)、[Preferences API](https://developer.huawei.com/consumer/en/doc/doccenter-references/api/js-apis-data-preferences)和[应用颜色模式 API](https://developer.huawei.com/consumer/en/doc/harmonyos-references/js-apis-inner-application-applicationcontext/)。
+
+2026-12-02 SPCX 修复覆盖安装：重新生成共享模块并校验源码与 `output/harmony-device` 中 15 个源文件的 SHA-256 一致，使用现有本机调试签名完成 ArkTS 编译、HAP 签名及覆盖安装，未执行卸载。HUAWEI MatePad Mini 启动成功，原有 NVDA、TSLA、SPCX 自选及亮色主题保留；真机已显示 SpaceX / SPCX 的腾讯报价 137.50 USD、-0.30%、-0.42 USD，保留源时间 2026-12-02 05:00:01 UTC+8 并标注报价偏旧。界面截图与布局记录位于 Git 忽略的 `output/harmony-validation/installed.jpeg` 和 `installed-layout.json`。安装前本次修复已通过 `npm run check` 与 109 项单元测试；本次安装完成原生编译及设备显示验收，未增加历史走势图等新界面。
+
+2026-12-02 刷新倒计时验收：指数、个股各自使用同一截止时间驱动倒计时和自动请求，逐秒显示剩余秒数；请求期间显示“更新中…”，结束后（含失败）重新等待 60 秒。`npm.cmd run check`、111 项单元测试、两种屏宽下 26 项浏览器倒计时/排序/自选回归通过。再次校验 15 个同步源文件一致，完成 DevEco 原生 ArkTS 签名编译并覆盖安装至同一 MatePad。真机确认两栏秒数递减、分别手动刷新后重置、完整一轮自动刷新后重新计时；强制停止并重启后 NVDA、TSLA、SPCX 自选顺序和暗色主题保持。失败重计时、拖动到期延后刷新由 SDK/定时器替身测试覆盖。设备验证截图与布局位于被 Git 忽略的 `output/harmony-validation/countdown-verified.jpeg` 和 `countdown-*.json`；未构建 Android APK。

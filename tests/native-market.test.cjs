@@ -111,25 +111,27 @@ test('native indices retain thirteen domestic instruments without overseas conne
 });
 
 test('native stocks use reachable domestic quotes with Yahoo blocked and preserve market timestamps', async t => {
-  const { tencentStock } = require('./fixtures/stock-feeds.cjs');
+  const { tencentStock, spcx } = require('./fixtures/stock-feeds.cjs');
   const requests = [];
   t.mock.method(global, 'fetch', async url => {
     requests.push(url);
-    if (url.includes('qt.gtimg.cn')) return new Response(tencentStock('AAPL') + tencentStock('0700.HK'));
+    if (url.includes('qt.gtimg.cn')) return new Response(tencentStock('AAPL') + tencentStock('0700.HK') + spcx);
     throw new Error('HTTP 403');
   });
-  const snapshot = await client().loadStockSnapshot(source, ['AAPL', '0700.HK']);
-  assert.equal(snapshot.quotes.length, 2); assert.equal(snapshot.errors.length, 0);
+  const snapshot = await client().loadStockSnapshot(source, ['AAPL', '0700.HK', 'SPCX']);
+  assert.equal(snapshot.quotes.length, 3); assert.equal(snapshot.errors.length, 0);
   assert.equal(snapshot.quotes.find(q => q.symbol === 'AAPL').last, 355.58);
   assert.equal(snapshot.quotes.find(q => q.symbol === 'AAPL').ts, Date.parse('2026-11-25T21:00:02Z'));
   assert.equal(snapshot.quotes.find(q => q.symbol === '0700.HK').currency, 'HKD');
+  assert.equal(snapshot.quotes.find(q => q.symbol === 'SPCX').last, 137.5);
+  assert.equal(snapshot.quotes.find(q => q.symbol === 'SPCX').ts, Date.parse('2026-12-01T21:00:01Z'));
   assert.equal(requests.length, 1); assert.equal(snapshot.demo, false);
 });
 
 test('native history uses reachable NQ, raw stock and VIX sources when Yahoo is blocked', async t => {
   const day = new Date(now - 86400000).toISOString().slice(0,10);
   const [year,month,date] = day.split('-');
-  const info=[]; info[2]='AAPL.OQ'; info[35]='USD';
+  const info=[]; info[2]='AAPL.OQ'; info[35]='USD'; info[56]='GP';
   t.mock.method(global, 'fetch', async url => {
     if(url.includes('stock2.finance.sina.com.cn')) return Response.json([{date:day,close:'20001'}]);
     if(url.includes('web.ifzq.gtimg.cn')) return Response.json({code:0,data:{'usAAPL.OQ':{qt:{'usAAPL.OQ':info},day:[[day,'350','355.58']]}}});

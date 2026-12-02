@@ -103,7 +103,7 @@ test('mini program index management edits names, replaces instruments, deletes a
   assert.equal(restored.data.rows[0].kind, 'future'); assert.equal(restored.data.selected, 1);
 });
 
-test('WeChat offers HK indices as opt-in additions and restores HK stock presets with HKD quotes', async () => {
+test('WeChat recommends only the Magnificent Seven and restores manually added HK stocks with HKD quotes', async () => {
   const indices = pageHarness().page; indices.onLoad();
   assert.equal(indices.data.total, 8);
   indices.openIndexEditor({ currentTarget: { dataset: {} } });
@@ -115,12 +115,13 @@ test('WeChat offers HK indices as opt-in additions and restores HK stock presets
   const ts = Date.now() - 600000;
   const payload = { ok: true, quotes: [{ key: 'HK:0700.HK', symbol: '0700.HK', market: 'HK', currency: 'HKD', name: '腾讯控股', last: 400, ts, source: 'fixture' }] };
   const { page, storage } = pageHarness('stocks', new Map(), payload); page.onLoad(); page.visible = true;
-  page.togglePresets(); page.selectPresetMarket({ currentTarget: { dataset: { market: 'HK' } } });
-  assert.equal(page.data.presets.length, 10); assert.ok(page.data.presets.every(item => item.currency === 'HKD'));
-  page.addStock({ currentTarget: { dataset: { symbol: '0700.HK' } } });
+  page.togglePresets();
+  assert.deepEqual(Array.from(page.data.presets, item => item.symbol), ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'GOOGL', 'META']);
+  assert.ok(page.data.presets.every(item => item.market === 'US' && item.currency === 'USD'));
+  page.inputSymbol({ detail: { value: '0700.HK' } }); page.addStock({ currentTarget: { dataset: {} } });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(page.data.rows[0].priceText, '400.000'); assert.equal(page.data.rows[0].currency, 'HKD');
-  assert.equal(page.data.presets.find(item => item.symbol === '0700.HK').added, true);
+  assert.equal(page.data.presets.some(item => item.symbol === '0700.HK'), false);
   page.inputSymbol({ detail: { value: '00700' } }); page.addStock({ currentTarget: { dataset: {} } });
   assert.match(page.data.error, /已在自选/);
   const restored = pageHarness('stocks', storage).page; restored.onLoad();

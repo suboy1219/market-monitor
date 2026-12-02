@@ -1,7 +1,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { buildStockRows, MAX_STOCKS, mergeStockQuotes, normalizeStockAliases, parseStockSnapshot, saveStockTarget, STOCK_CATALOG, STOCK_EXAMPLES, StockAliases, StockMarket, StockQuoteMap } from '@market-monitor/core';
+import { buildStockRows, MAX_STOCKS, mergeStockQuotes, moveWatchItem, normalizeStockAliases, parseStockSnapshot, saveStockTarget, STOCK_RECOMMENDATIONS, STOCK_EXAMPLES, StockAliases, StockQuoteMap } from '@market-monitor/core';
 import { loadStockSnapshot } from './marketClient';
 import { ThemeColors, useThemeColors } from './theme';
 import HistoryModal, { HistoryTarget } from './HistoryModal';
@@ -9,6 +9,8 @@ import TrendIcon from './TrendIcon';
 import { syncHomeWidget } from './homeWidget';
 import { stockWidgetRows } from './widgetRows';
 import { readStockPreferences, StockPreferences, writeStockPreferences } from './stockPreferences';
+import SortableList from './SortableList';
+import { useAutoRefresh } from './useAutoRefresh';
 
 const CACHE = 'market-monitor:stocks:snapshot:v1';
 
@@ -25,12 +27,13 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
   const [loading, setLoading] = useState(false), [everySec, setEverySec] = useState(60);
   const [saving, setSaving] = useState(false);
   const [demo, setDemo] = useState(false), [error, setError] = useState(''), [inputError, setInputError] = useState('');
-  const [now, setNow] = useState(Date.now());
-  const [presetsOpen, setPresetsOpen] = useState(false), [presetMarket, setPresetMarket] = useState<StockMarket>('US');
+  const [presetsOpen, setPresetsOpen] = useState(false);
   const [history, setHistory] = useState<HistoryTarget | null>(null);
   const quotesRef = useRef<StockQuoteMap>({}), mode = useRef(false), generation = useRef(0);
   const request = useRef<AbortController | null>(null), activeUrl = useRef(url);
   const mounted = useRef(true), savingRef = useRef(false);
+  const symbolsRef = useRef(symbols); symbolsRef.current = symbols;
+  const symbolSet = [...symbols].sort().join(',');
   useEffect(() => { onRefreshingChange(loading); }, [loading, onRefreshingChange]);
   useEffect(() => () => onRefreshingChange(false), [onRefreshingChange]);
   useEffect(() => {
@@ -55,7 +58,8 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
     })();
     return () => { alive = false; mounted.current = false; };
   }, []);
-  const refresh = useCallback(async () => {
+  const loadQuotes = useCallback(async () => {
+    const symbols = symbolsRef.current;
     if (!ready || !symbols.length || request.current) return;
     const seq = generation.current, controller = new AbortController();
     request.current = controller; setLoading(true);
@@ -65,7 +69,7 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
       if (seq !== generation.current) return;
       quotesRef.current = mergeStockQuotes(snapshot.demo !== mode.current ? {} : quotesRef.current, snapshot.quotes, symbols);
       mode.current = snapshot.demo; setQuotes(quotesRef.current); setDemo(snapshot.demo); setEverySec(snapshot.everySec);
-      setError(snapshot.errors.join('；')); setNow(Date.now());
+      setError(snapshot.errors.join('；'));
       await AsyncStorage.setItem(CACHE, JSON.stringify({ url, snapshot: { ok: true, ...snapshot, quotes: Object.values(quotesRef.current) } }));
     } catch (e) {
       if (seq === generation.current) setError(e instanceof Error ? e.message : '个股行情更新失败');
@@ -73,28 +77,28 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
       clearTimeout(timeout);
       if (request.current === controller) { request.current = null; setLoading(false); }
     }
-  }, [ready, url, symbols]);
+  }, [ready, url, symbolSet]);
   useEffect(() => {
     setLoading(false);
     if (activeUrl.current !== url) {
       activeUrl.current = url; quotesRef.current = {}; setDemo(false); mode.current = false; setError('');
     }
     quotesRef.current = mergeStockQuotes(quotesRef.current, [], symbols); setQuotes(quotesRef.current);
-    void refresh();
-    const poll = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, everySec * 1000);
-    const age = setInterval(() => setNow(Date.now()), 15000);
-    const sub = AppState.addEventListener('change', state => { if (state === 'active') void refresh(); });
-    return () => { generation.current++; request.current?.abort(); request.current = null; clearInterval(poll); clearInterval(age); sub.remove(); };
-  }, [refresh, everySec]);
+    return () => { generation.current++; request.current?.abort(); request.current = null; };
+  }, [loadQuotes, everySec]);
+  const { refresh, now, countdown } = useAutoRefresh(loadQuotes, everySec, ready && symbols.length > 0);
   const commitTargets = async (next: StockPreferences) => {
     if (!ready || savingRef.current) return false;
     savingRef.current = true; setSaving(true);
     try {
       await writeStockPreferences(AsyncStorage, next);
       if (!mounted.current) return false;
-      generation.current++; request.current?.abort(); request.current = null;
-      quotesRef.current = mergeStockQuotes(quotesRef.current, [], next.symbols); setQuotes(quotesRef.current);
-      setSymbols(next.symbols); setAliases(next.aliases); setError('');
+      const changed = [...next.symbols].sort().join(',') !== symbolSet;
+      if (changed) {
+        generation.current++; request.current?.abort(); request.current = null;
+        quotesRef.current = mergeStockQuotes(quotesRef.current, [], next.symbols); setQuotes(quotesRef.current); setError('');
+      }
+      setSymbols(next.symbols); setAliases(next.aliases);
       return true;
     } catch {
       if (mounted.current) setInputError('自选保存失败，本次更改未生效，请重试。');
@@ -135,12 +139,11 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
       {!!inputError && <Text accessibilityRole="alert" style={s.warning}>{inputError}</Text>}
       {!symbols.length && <View style={s.examples}><Text style={s.meta}>试用代码</Text>{STOCK_EXAMPLES.map(symbol => <Pressable key={symbol} accessibilityRole="button" disabled={!ready || saving} onPress={() => void add(symbol)} style={s.example}><Text style={s.buttonText}>{symbol}</Text></Pressable>)}</View>}
       {!editing && <View style={s.presetPanel}>
-        <Pressable accessibilityRole="button" accessibilityLabel={presetsOpen ? '收起备选标的' : '备选标的 · 美股 / 港股'} aria-expanded={presetsOpen} onPress={() => setPresetsOpen(!presetsOpen)} style={s.presetToggle}><Text style={s.buttonText}>{presetsOpen ? '收起备选标的' : '备选标的 · 美股 / 港股'}</Text><Text style={s.meta}>{presetsOpen ? '−' : '+'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={presetsOpen ? '收起推荐标的' : '推荐标的 · 美股七姐妹'} aria-expanded={presetsOpen} onPress={() => setPresetsOpen(!presetsOpen)} style={s.presetToggle}><Text style={s.buttonText}>{presetsOpen ? '收起推荐标的' : '推荐标的 · 美股七姐妹'}</Text><Text style={s.meta}>{presetsOpen ? '−' : '+'}</Text></Pressable>
         {presetsOpen && <>
-          <View style={s.marketTabs}>{(['US', 'HK'] as const).map(market => <Pressable key={market} accessibilityRole="radio" accessibilityLabel={market === 'US' ? '美股备选' : '港股备选'} aria-checked={presetMarket === market} onPress={() => setPresetMarket(market)} style={[s.marketTab, presetMarket === market && s.activeMarket]}><Text style={s.buttonText}>{market === 'US' ? '美股 · USD' : '港股 · HKD'}</Text></Pressable>)}</View>
-          <View style={s.presetGrid}>{STOCK_CATALOG.filter(item => item.market === presetMarket).map(item => {
+          <View style={s.presetGrid}>{STOCK_RECOMMENDATIONS.map(item => {
             const added = symbols.includes(item.symbol), disabled = !ready || saving || added || symbols.length >= MAX_STOCKS;
-            return <Pressable key={item.symbol} accessibilityRole="button" accessibilityLabel={`添加备选 ${item.name} ${item.symbol}`} disabled={disabled} onPress={() => add(item.symbol)} style={[s.preset, disabled && s.disabled]}><Text style={s.presetName}>{item.name}</Text><Text style={s.meta}>{item.symbol}{added ? ' · 已添加' : '  +'}</Text></Pressable>;
+            return <Pressable key={item.symbol} accessibilityRole="button" accessibilityLabel={`添加推荐 ${item.name} ${item.symbol}`} disabled={disabled} onPress={() => add(item.symbol)} style={[s.preset, disabled && s.disabled]}><Text style={s.presetName}>{item.name}</Text><Text style={s.meta}>{item.symbol}{added ? ' · 已添加' : '  +'}</Text></Pressable>;
           })}</View>
         </>}
       </View>}
@@ -149,20 +152,22 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
     <View style={s.summary}><Text style={s.summaryTitle}>个股自选 · {symbols.length} / {MAX_STOCKS}</Text><Text style={s.meta}>美股 USD · 港股 HKD · 每 {everySec} 秒刷新</Text></View>
     {demo && !!symbols.length && <Text style={s.warning}>演示模式 · 当前数值不是实际行情</Text>}
     {!!error && <Text accessibilityRole="alert" style={s.warning}>{error}。已有报价保留原时间。</Text>}
-    <View style={s.toolbar}><Text style={s.meta}>自选股票</Text><Pressable accessibilityRole="button" disabled={loading || !symbols.length} onPress={() => void refresh()}><Text style={[s.buttonText, (!symbols.length || loading) && s.disabled]}>{loading ? '更新中…' : '刷新行情'}</Text></Pressable></View>
+    {!settingsOpen && !!inputError && <Text accessibilityRole="alert" style={s.warning}>{inputError}</Text>}
+    <View style={s.toolbar}><Text style={[s.meta, s.flex]}>按住 ≡ 拖动排序</Text><Text testID="stock-refresh-countdown" style={s.countdown}>{!symbols.length ? '添加自选后自动刷新' : countdown}</Text><Pressable accessibilityRole="button" disabled={loading || !symbols.length} onPress={() => void refresh()}><Text style={[s.buttonText, (!symbols.length || loading) && s.disabled]}>{loading ? '更新中…' : '刷新行情'}</Text></Pressable></View>
     {ready && !rows.length && <View style={s.empty}><Text style={s.label}>还没有关注的股票</Text><Text style={s.emptyText}>打开右上角“设置”添加个股，报价、涨跌和数据时间会显示在这里。</Text></View>}
-    {rows.map(row => <View key={row.key} testID={`stock-card-${row.symbol}`} style={[s.card, row.stale && s.stale]}>
-      <View style={s.cardHeader}><View style={s.flex}><Text style={s.symbol}>{row.symbol}<Text style={s.market}>  {row.market} · {row.currency}</Text></Text><Text style={s.company}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><TrendIcon name={row.symbol} onPress={() => setHistory({ kind: 'stock', id: row.symbol, name: row.symbol, subtitle: row.canonicalName === row.symbol ? row.name : `${row.name}${row.name === row.canonicalName ? '' : ` · ${row.canonicalName}`}` })} /><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} disabled={saving} onPress={() => void remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
+    <SortableList items={rows} keyOf={row => row.symbol} nameOf={row => row.symbol} disabled={!ready || saving} onMove={(source, target) => {
+      void commitTargets({ symbols: moveWatchItem(symbols, source, target, symbol => symbol), aliases }).then(saved => { if (saved) setInputError(''); });
+    }} renderItem={(row, handle) => <View testID={`stock-card-${row.symbol}`} style={[s.card, row.stale && s.stale]}>
+      <View style={s.cardHeader}>{handle}<View style={s.flex}><Text style={s.symbol}>{row.symbol}<Text style={s.market}>  {row.market} · {row.currency}</Text></Text><Text style={s.company}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><TrendIcon name={row.symbol} onPress={() => setHistory({ kind: 'stock', id: row.symbol, name: row.symbol, subtitle: row.canonicalName === row.symbol ? row.name : `${row.name}${row.name === row.canonicalName ? '' : ` · ${row.canonicalName}`}` })} /><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} disabled={saving} onPress={() => void remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
       <View style={[s.values, row.stale && s.disabled]}><Text testID={`stock-price-${row.symbol}`} style={s.price}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={s.quoteMeta}>{row.absoluteChangeText} {row.currency}</Text></View></View>
       <Text style={s.quoteMeta}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}</Text>
-    </View>)}
+    </View>} />
     <Text style={s.footer}>涨红跌绿 · 自选保存在本机 · 盘前盘后不混入常规报价</Text>
     {history && <HistoryModal key={history.id} target={history} url={url} onClose={() => setHistory(null)} onEdit={() => { setEditing(history.id); setInput(history.id); setAlias(aliases[history.id] || ''); setInputError(''); setHistory(null); onEditStart?.(); }} />}
   </View>;
 });
 const createStyles = (c: ThemeColors) => StyleSheet.create({
   presetPanel: { borderWidth: 1, borderColor: c.line, borderRadius: 10, overflow: 'hidden' }, presetToggle: { padding: 12, flexDirection: 'row', justifyContent: 'space-between' },
-  marketTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 10, paddingBottom: 10 }, marketTab: { padding: 10, borderRadius: 8, borderWidth: 1, borderColor: c.line }, activeMarket: { backgroundColor: c.line, borderColor: c.brand },
   presetGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 10, paddingTop: 0, gap: 8 }, preset: { flexGrow: 1, flexBasis: '45%', padding: 10, borderRadius: 8, backgroundColor: c.panel }, presetName: { color: c.text, fontSize: 14, marginBottom: 3 },
   settings: { backgroundColor: c.panel, padding: 16, borderRadius: 12, gap: 12, marginTop: 14, marginBottom: 16 },
   summary: { paddingVertical: 8, gap: 4 }, summaryTitle: { color: c.brand, fontSize: 13, fontWeight: '600' },
@@ -170,7 +175,7 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   inputRow: { flexDirection: 'row', gap: 8 }, input: { flex: 1, minWidth: 0, color: c.text, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 12, fontSize: 14 },
   button: { borderRadius: 8, padding: 12, backgroundColor: c.line, justifyContent: 'center' }, buttonText: { color: c.brand, fontSize: 14 },
   examples: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 }, example: { paddingVertical: 6 }, warning: { color: c.warning, fontSize: 13, lineHeight: 20, marginTop: 12 },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 8 }, empty: { padding: 24, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 10 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 8 }, countdown: { color: c.muted, fontSize: 11, marginRight: 12, fontVariant: ['tabular-nums'] }, empty: { padding: 24, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 10 },
   emptyText: { color: c.muted, fontSize: 14, lineHeight: 23 }, card: { padding: 10, borderRadius: 10, backgroundColor: c.panel, borderColor: c.line, borderWidth: 1, marginBottom: 8 }, stale: { borderStyle: 'dashed' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, flex: { flex: 1 }, symbol: { color: c.text, fontSize: 15, fontWeight: '700' },
   market: { color: c.muted, fontSize: 12, fontWeight: '400' }, company: { color: c.muted, fontSize: 12, marginTop: 2 }, remove: { padding: 8 },

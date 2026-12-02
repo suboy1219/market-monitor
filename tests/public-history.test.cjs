@@ -5,6 +5,25 @@ const { parseSinaFutureHistory, parseTencentHistory, parseVixHistory, parseTreas
 const now = Date.parse('2026-11-26T12:00:00Z'), DAY = 86400000;
 const request = { kind: 'index', id: 'ndx', range: '6mo' };
 
+test('SPCX history uses verified unadjusted Tencent equity bars with Yahoo blocked', async () => {
+  const { fetchPublicHistory } = require('../packages/public-market/dist');
+  const { spcx } = require('./fixtures/stock-feeds.cjs');
+  const code = 'usSPCX.OQ', info = spcx.split('"')[1].split('~'), requests = [];
+  const target = { kind: 'stock', id: 'SPCX', range: '1mo' };
+  const raw = { code: 0, data: { [code]: { qt: { [code]: info }, day: [
+    ['2026-11-30', '138', '137.92'], ['2026-12-01', '139.20', '137.5'], ['2026-12-02', '999', '999'],
+  ] } } };
+  const history = await fetchPublicHistory(target, {
+    getJson: async url => { requests.push(url); assert.match(url, /gtimg\.cn\/.*param=usSPCX\.OQ,day,,,400$/); return raw; },
+    getText: async url => { assert.equal(url, 'https://qt.gtimg.cn/q=usSPCX'); return spcx; },
+  }, Date.parse('2026-12-02T12:00:00Z'));
+  assert.equal(requests.length, 1); assert.equal(history.demo, false);
+  assert.deepEqual(history.points.map(point => [point.date, point.close]), [['2026-11-30', 137.92], ['2026-12-01', 137.5]]);
+  assert.match(history.source, /SPCX\.OQ.*未复权/);
+  info[2] = 'SPCE.OQ'; assert.throws(() => parseTencentHistory(target, raw), /identity/);
+  info[2] = 'SPCX.OQ'; info[35] = 'HKD'; assert.throws(() => parseTencentHistory(target, raw), /currency/);
+});
+
 test('Sina history preserves NQ futures identity and discards a changing current daily bar', () => {
   const raw = ['2026-11-24', '2026-11-25', '2026-11-26'].map((date,i) => ({ date, close: String(20000+i*100) }));
   const result = parseSinaFutureHistory(request, raw, now);
@@ -14,9 +33,28 @@ test('Sina history preserves NQ futures identity and discards a changing current
   assert.equal(result.demo, false);
 });
 
+test('new stock histories discover NYSE and HK identities and reject unknown or fund types', async () => {
+  const { fetchPublicHistory } = require('../packages/public-market/dist');
+  const { tencentStock } = require('./fixtures/stock-feeds.cjs');
+  for (const [symbol, code, patch] of [['UBER', 'usUBER.N', { 2: 'UBER.N' }], ['UUUU', 'usUUUU.AM', { 2: 'UUUU.AM' }], ['9999.HK', 'hk09999', {}]]) {
+    const text = tencentStock(symbol, patch), info = text.split('"')[1].split('~'), requests = [];
+    const target = { kind: 'stock', id: symbol, range: '1mo' };
+    const raw = { code: 0, data: { [code]: { qt: { [code]: info }, day: [['2026-11-25', '90', '91']] } } };
+    const result = await fetchPublicHistory(target, {
+      getText: async url => { requests.push(url); return text; },
+      getJson: async url => { requests.push(url); assert.ok(url.includes(`param=${code},day,,,400`)); return raw; },
+    }, now);
+    assert.equal(requests.length, 2); assert.equal(result.id, symbol); assert.equal(result.points[0].close, 91);
+    for (const type of ['', 'GP-ETF', 'GP-FUND']) {
+      info[symbol.endsWith('.HK') ? 63 : 56] = type;
+      assert.throws(() => parseTencentHistory(target, raw, now), /equity type/);
+    }
+  }
+});
+
 test('raw stock history keeps currency, share-class identity and completed bars, never adjusted prices', () => {
   const target = { ...request, kind:'stock', id:'AAPL' }, code='usAAPL.OQ', info=[];
-  info[2]='AAPL.OQ'; info[35]='USD';
+  info[2]='AAPL.OQ'; info[35]='USD'; info[56]='GP';
   const raw={ code:0, data:{[code]:{ qt:{[code]:info},day:[['2026-11-24','350','351'],['2026-11-25','354','355.58'],['2026-11-26','999','999']]}}};
   const result=parseTencentHistory(target,raw,now);
   assert.equal(result.points.at(-1).close,355.58); assert.equal(result.points.length,2); assert.match(result.source,/未复权/);

@@ -21,7 +21,7 @@ async function editTarget(page, name) {
   await page.getByRole('button', { name: `编辑 ${name}`, exact: true }).click();
 }
 
-test('optional HK indices and stock presets can be added and survive reload with their units', async ({ page }) => {
+test('stock recommendations contain only the Magnificent Seven; manual HK additions retain their units on reload', async ({ page }) => {
   await openIndices(page);
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '添加指数', exact: true }).click();
@@ -31,25 +31,30 @@ test('optional HK indices and stock presets can be added and survive reload with
   await expect(page.getByTestId('index-card-hstech')).toContainText('5,200.00');
   await expect(page.getByTestId(/^index-card-/)).toHaveCount(13);
   await page.getByRole('tab', { name: '个股', exact: true }).click();
-  await page.getByRole('button', { name: '备选标的 · 美股 / 港股', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^添加备选 / })).toHaveCount(10);
-  await page.getByRole('radio', { name: '港股备选', exact: true }).check();
-  const tencent = page.getByRole('button', { name: '添加备选 腾讯控股 0700.HK', exact: true });
-  await tencent.click(); await expect(tencent).toBeDisabled();
+  await page.getByRole('button', { name: '推荐标的 · 美股七姐妹', exact: true }).click();
+  const recommendations = page.getByRole('button', { name: /^添加推荐 / });
+  await expect(recommendations).toHaveCount(7);
+  expect(await recommendations.allTextContents()).toEqual(expect.arrayContaining([
+    expect.stringContaining('AAPL'), expect.stringContaining('MSFT'), expect.stringContaining('NVDA'),
+    expect.stringContaining('TSLA'), expect.stringContaining('AMZN'), expect.stringContaining('GOOGL'), expect.stringContaining('META'),
+  ]));
+  await expect(page.getByRole('radio', { name: /股备选/ })).toHaveCount(0);
+  await page.getByRole('textbox', { name: '股票代码', exact: true }).fill('0700.HK');
+  await page.getByRole('button', { name: '添加股票', exact: true }).click();
   const card = page.getByTestId('stock-card-0700.HK');
   await expect(card).toContainText('HK · HKD'); await expect(card).toContainText('420.000');
   await page.getByRole('textbox', { name: '股票代码', exact: true }).fill('00700');
   await page.getByRole('button', { name: '添加股票', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('已在自选');
-  await page.getByRole('radio', { name: '美股备选', exact: true }).check();
-  await page.getByRole('button', { name: '添加备选 苹果 AAPL', exact: true }).click();
+  const apple = page.getByRole('button', { name: '添加推荐 苹果 AAPL', exact: true });
+  await apple.click(); await expect(apple).toBeDisabled();
   await expect(page.getByTestId('stock-card-AAPL')).toContainText('US · USD');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.reload();
   await expect(page.getByTestId('index-card-hstech')).toBeVisible();
   await page.getByRole('tab', { name: '个股', exact: true }).click();
   await expect(card).toContainText('HK · HKD');
-  await expect(page.getByRole('button', { name: /^添加备选 / })).toHaveCount(0);
+  await expect(recommendations).toHaveCount(0);
   await page.getByRole('button', { name: '删除 0700.HK', exact: true }).click();
   await expect(card).toHaveCount(0); await expect(page.getByTestId('stock-card-AAPL')).toBeVisible();
 });

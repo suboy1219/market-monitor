@@ -1,0 +1,15 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#0b1118" },
+    { "name": "market_background", "value": "#0b1118" },
+    { "name": "market_panel", "value": "#121d28" },
+    { "name": "market_line", "value": "#233446" },
+    { "name": "market_text", "value": "#ecf3f9" },
+    { "name": "market_muted", "value": "#91a4b7" },
+    { "name": "market_brand", "value": "#76e0ca" },
+    { "name": "market_on_brand", "value": "#0b1118" },
+    { "name": "market_up", "value": "#f47979" },
+    { "name": "market_down", "value": "#6ed5af" },
+    { "name": "market_warning", "value": "#f5c276" }
+  ]
+}

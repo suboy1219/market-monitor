@@ -2,6 +2,7 @@ import { HistoryPoint, HistoryRequest, HistorySnapshot, STOCK_CATALOG, historySt
 import { buildHistorySnapshot } from './historyBuilder';
 import { PublicTransport } from './network';
 import { parseDailyStablecoin } from './crypto';
+import { tencentEquityCode, tencentHistoryCodes, tencentStockCode, tencentStockFields } from './tencentStocks';
 
 const DAY = 86400000;
 type Value = Omit<HistoryPoint, 'change'>;
@@ -36,12 +37,13 @@ function stockCode(symbol: string): string | null {
   return symbol.endsWith('.HK') ? `hk${symbol.slice(0, -3).padStart(5, '0')}` : `us${symbol.replace('-', '.')}${symbol === 'BRK-B' ? '.N' : '.OQ'}`;
 }
 export function parseTencentHistory(request: HistoryRequest, raw: Record<string, any>, now = Date.now()): HistorySnapshot {
-  const code = request.kind === 'stock' ? stockCode(request.id) : indices[request.id];
+  const code = request.kind === 'stock' ? tencentHistoryCodes(request.id).find(candidate => raw.data?.[candidate]) : indices[request.id];
   const item = code && raw.data?.[code], info = code && item?.qt?.[code];
   const expected = code?.startsWith('hk') ? code.slice(2) : code?.slice(2);
   if (!code || raw.code !== 0 || info?.[2] !== expected || !Array.isArray(item?.day)) throw new Error('Tencent history identity mismatch');
   const hk = code.startsWith('hk');
   if (request.kind === 'stock' && info[hk ? 75 : 35] !== (hk ? 'HKD' : 'USD')) throw new Error('History currency mismatch');
+  if (request.kind === 'stock' && tencentEquityCode(request.id, info) !== code) throw new Error('Tencent history identity mismatch');
   const values: Value[] = [];
   for (const row of item.day) {
     const value = Array.isArray(row) ? dated(row[0], row[2], hk ? '+08:00' : 'Z') : null;
@@ -140,7 +142,15 @@ export async function fetchStablecoinHistory(request: HistoryRequest, transport:
 
 export async function fetchAlternateHistory(request: HistoryRequest, transport: PublicTransport, now: number, options: HistorySourceOptions): Promise<HistorySnapshot | null> {
   if (request.kind === 'stock' || indices[request.id]) {
-    const code = request.kind === 'stock' ? stockCode(request.id) : indices[request.id];
+    let code = request.kind === 'stock' ? stockCode(request.id) : indices[request.id];
+    if (!code && request.kind === 'stock') {
+      // Discover the exchange suffix from a typed quote instead of guessing
+      // Nasdaq for every manually added US equity (e.g. UBER is UBER.N).
+      const text = await transport.getText(`https://qt.gtimg.cn/q=${tencentStockCode(request.id)}`);
+      const fields = tencentStockFields(text, request.id);
+      if (!fields) return null;
+      code = tencentEquityCode(request.id, fields);
+    }
     if (!code) return null;
     const url = request.id === 'hstech'
       ? 'https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=hkHSTECH,day,,,400,qfq'
