@@ -15,7 +15,7 @@
     "build": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run build -w @market-monitor/api && npm run build -w apps/vscode && node scripts/sync-wechat.cjs && npm run build:browser",
     "build:browser": "node scripts/build-browser.cjs",
     "start:browser": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run build -w @market-monitor/api && node scripts/preview-browser.cjs",
-    "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs && npm run check:harmony",
+    "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs && npm run check:harmony && npm run check:windows",
     "prepare:harmony": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && tsc -p apps/harmony/tsconfig.bridge.json && node scripts/prepare-harmony.cjs",
     "check:harmony": "npm run prepare:harmony && node scripts/check-harmony.cjs",
     "check:android": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run bundle:check -w @market-monitor/android",
@@ -27,12 +27,18 @@
     "start:emulator": "node scripts/start-emulator.cjs",
     "run:android": "npm run android -w @market-monitor/android",
     "prepare:wechat": "npm run build -w @market-monitor/core && node scripts/sync-wechat.cjs",
-    "package:vscode": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run package -w apps/vscode"
+    "package:vscode": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run package -w apps/vscode",
+    "build:windows": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && node scripts/build-windows.cjs",
+    "check:windows": "tsc -p apps/windows/tsconfig.json && npm run build:windows",
+    "start:windows": "npm run build:windows && electron apps/windows",
+    "package:windows": "npm run check:windows && node scripts/package-windows.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.0.0",
     "@types/react-dom": "^19.2.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "esbuild": "^0.25.0",
     "react-dom": "^19.2.0",
     "react-native-web": "^0.21.2",

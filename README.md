@@ -1,5 +1,15 @@
 # Market Monitor
 
+## Windows 桌面小组件预览版（2026-12-05）
+
+新增 `apps/windows`，生成 Windows x64 免安装 EXE。默认 360 × 600 的深色紧凑窗口，支持置顶、指数/美股/港股自选、标的管理、本地缓存和每轮结束后 60 秒刷新倒计时。复用共享核心和公开 HTTPS 适配器，无需另开行情服务或安装 Node.js；失败或较旧行情不会改写已有报价的源时间，悬停标的可查看完整源时间及来源。
+
+- 拖动顶部标题区域移动；靠近屏幕工作区左右边缘 18 像素内松手，收起为 36 × 132 的「行情」窄条。鼠标移入展开，移开约 0.7 秒再次收起。支持多显示器坐标及系统缩放；上下边缘暂不收起。
+- 展开后可拖回桌面；也可在设置中点击「取消贴边，移回桌面」。右上角支持切换置顶、收至系统托盘和退出；双击托盘图标恢复窗口。
+- 设置和行情缓存在当前用户 AppData 中，窗口位置与置顶状态会保存。本版暂不提供历史走势、价格提醒、开机启动和自动升级。
+- 构建：`npm.cmd run package:windows`。交付文件：`output/windows/Market-Monitor-0.1.0-win-x64.exe`；同目录 `win-unpacked/Market Monitor.exe` 为展开版，需保留整个 `win-unpacked` 目录。预览版未做数字签名。
+- 校验：`npm.cmd run check`、`npm.cmd test`；原生集成检查：`node scripts/test-windows.cjs --packaged`，使用独立测试配置，截图写入 `output/windows-smoke`。不构建 Android APK。
+
 从 CPG 抽出的独立跨平台盯盘项目。已发布 Android，微信小程序和 VS Code 已有实现，HarmonyOS NEXT 原生端正在接入。各端共享基础指数目录、精度、涨跌单位、响应校验与过期判断；各端可限制自己的展示目录。
 
 ## 鸿蒙接入进度（2026-12-02）
