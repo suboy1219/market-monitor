@@ -29,7 +29,7 @@ object MarketHomeStore {
         val ids = (0 until next.length()).map { next.getJSONObject(it).getString("id") }.toSet()
         PriceAlerts.removeMissing(context, "$kind:", ids)
         PriceAlerts.evaluate(context, (0 until next.length()).map { next.getJSONObject(it) })
-        MarketWidgetProvider.updateAll(context)
         MarketRefreshJob.schedule(context)
+        MarketWidgetProvider.updateAll(context)
     }
 }

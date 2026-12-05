@@ -30,6 +30,13 @@ object PriceAlerts {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         return manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 || manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
     }
+    @Synchronized fun saveSide(context: Context, id: String, name: String, side: String, threshold: Double?) {
+        require(side == "upper" || side == "lower")
+        require(threshold == null || threshold.isFinite())
+        val prior = rules(context).optJSONObject(id)
+        fun existing(key: String): Double? = prior?.optJSONObject(key)?.getDouble("threshold")
+        save(context, id, name, if (side == "upper") threshold else existing("upper"), if (side == "lower") threshold else existing("lower"))
+    }
     @Synchronized fun save(context: Context, id: String, name: String, upper: Double?, lower: Double?) {
         val all = rules(context)
         if (upper == null && lower == null) all.remove(id)

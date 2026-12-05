@@ -16,7 +16,7 @@ export struct StockPanel {
   @State private refreshRemaining: number = 60;
   private nextRefreshAt: number = 0;
   @State private ready: boolean = false;
-  @State private settings: boolean = false;
+  @Link settings: boolean;
   @State private input: string = '';
   @State private message: string = '正在读取个股自选…';
   private saved: string = '';
@@ -209,22 +209,26 @@ export struct StockPanel {
   }
 
   build() {
-    Column({ space: 12 }) {
-      Row({ space: 8 }) {
-        Text('个股自选').fontColor($r('app.color.market_text')).fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
-        Button(this.settings ? '完成' : '添加 / 管理').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(14).onClick(() => { this.settings = !this.settings; })
+    Column({ space: 8 }) {
+      Row({ space: 6 }) {
+        Row({ space: 6 }) {
+          Text('个股自选').fontColor($r('app.color.market_text')).fontSize(18).fontWeight(FontWeight.Bold).maxLines(1)
+          Text(`${this.rows.length}/${stockLimit()}`).fontSize(11).fontColor($r('app.color.market_muted')).maxLines(1)
+        }.layoutWeight(1)
+        Button(this.settings ? '完成' : '添加 / 管理').height(32).padding({ left: 12, right: 12 }).backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(13).onClick(() => { this.settings = !this.settings; })
           .enabled(this.ready && !this.busy)
-        Button(this.busy ? '处理中…' : '刷新').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(14).onClick(() => this.refresh())
+        Button(this.busy ? '处理中…' : '刷新').height(32).padding({ left: 12, right: 12 }).backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(13).onClick(() => this.refresh())
           .enabled(this.ready && !this.busy && this.rows.length > 0)
-      }.width('100%')
-      Text(`${this.rows.length} / ${stockLimit()} 只 · 美股 USD / 港股 HKD`)
-        .fontSize(12).fontColor($r('app.color.market_muted')).width('100%')
-      Text(this.refreshLabel()).id('stock-refresh-countdown').fontSize(12).fontColor($r('app.color.market_muted')).width('100%')
+      }.width('100%').height(36)
+      Row({ space: 8 }) {
+        Text(this.refreshLabel()).id('stock-refresh-countdown').fontSize(11).fontColor($r('app.color.market_muted')).maxLines(1)
+        Text(this.settings ? '美股 USD · 港股 HKD' : '长按拖动 · 自动保存').fontSize(11).fontColor($r('app.color.market_muted'))
+          .layoutWeight(1).textAlign(TextAlign.End).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }.width('100%').height(20)
       if (this.message.length > 0) { Text(this.message).fontSize(12).fontColor($r('app.color.market_warning')).width('100%') }
       if (!this.ready) {
         Button('重新读取').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).onClick(() => this.initialize()).enabled(!this.busy)
       } else {
-        Text('长按卡片拖动排序 · 松手自动保存').fontSize(12).fontColor($r('app.color.market_muted')).width('100%')
         List({ space: 8 }) {
           if (this.settings) {
             ListItem() {

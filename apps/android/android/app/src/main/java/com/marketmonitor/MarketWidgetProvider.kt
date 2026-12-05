@@ -12,21 +12,36 @@ import java.util.*
 
 class MarketWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { update(context, it) }; MarketRefreshJob.schedule(context); MarketRefreshJob.refresh(context)
+        MarketRefreshJob.schedule(context); ids.forEach { update(context, it) }; MarketRefreshJob.refresh(context)
     }
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) { update(context, id) }
     override fun onEnabled(context: Context) { MarketRefreshJob.schedule(context) }
-    override fun onDisabled(context: Context) { MarketRefreshJob.schedule(context) }
+    override fun onDisabled(context: Context) { WidgetLiveService.stop(context); MarketRefreshJob.schedule(context); WidgetCountdown.schedule(context) }
     override fun onDeleted(context: Context, ids: IntArray) { ids.forEach { MarketHomeStore.prefs(context).edit().remove("widget:$it").apply() } }
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == REFRESH) MarketRefreshJob.refresh(context)
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) { updateAll(context); MarketRefreshJob.schedule(context) }
+        if (intent.action == REFRESH && !WidgetLiveService.start(context, refresh = true)) MarketRefreshJob.refresh(context)
+        if (intent.action == Intent.ACTION_TIME_CHANGED) MarketRefreshJob.schedule(context, reset = true)
+        if (intent.action == WidgetCountdown.TICK || intent.action == Intent.ACTION_TIME_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED) updateAll(context)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            MarketHomeStore.prefs(context).edit().remove("refreshStatus").apply()
+            MarketRefreshJob.schedule(context); updateAll(context)
+        }
     }
     companion object {
         const val REFRESH = "com.marketmonitor.WIDGET_REFRESH"
         fun ids(context: Context) = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, MarketWidgetProvider::class.java))
-        fun updateAll(context: Context) { ids(context).forEach { update(context, it) } }
+        fun updateAll(context: Context) { ids(context).forEach { update(context, it) }; WidgetCountdown.schedule(context) }
+        fun countdownLabel(context: Context): String {
+            val prefs = MarketHomeStore.prefs(context)
+            return WidgetRefreshTiming.label(prefs.getLong("nextRefreshAt", 0), System.currentTimeMillis(), prefs.getString("refreshStatus", null), WidgetLiveService.running)
+        }
+        fun updateCountdown(context: Context, label: String) {
+            val views = RemoteViews(context.packageName, R.layout.market_widget)
+            views.setTextViewText(R.id.widget_countdown, label)
+            val manager = AppWidgetManager.getInstance(context)
+            ids(context).forEach { manager.partiallyUpdateAppWidget(it, views) }
+        }
         fun selected(context: Context, id: Int): List<String> {
             val saved = MarketHomeStore.prefs(context).getString("widget:$id", null)
             return if (saved == null) MarketHomeStore.allRows(context).take(4).map { it.getString("id") } else saved.split('|').filter { it.isNotEmpty() }
@@ -50,7 +65,7 @@ class MarketWidgetProvider : AppWidgetProvider() {
             val all = MarketHomeStore.allRows(context).associateBy { it.getString("id") }
             val selected = selected(context, id).mapNotNull { all[it] }
             val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 260)
-            val capacity = ((height - 64) / 50).coerceIn(1, 6)
+            val capacity = ((height - 104) / 50).coerceIn(1, 6)
             for (row in selected.take(capacity)) {
                 val child = RemoteViews(context.packageName, R.layout.market_widget_row)
                 val quote = row.optJSONObject("quote")
@@ -66,11 +81,11 @@ class MarketWidgetProvider : AppWidgetProvider() {
                 child.setOnClickPendingIntent(R.id.widget_row, open)
                 views.addView(R.id.widget_rows, child)
             }
-            val loading = MarketHomeStore.prefs(context).getString("refreshStatus", null)
-            views.setTextViewText(R.id.widget_status, loading ?: when {
+            views.setTextViewText(R.id.widget_countdown, countdownLabel(context))
+            views.setTextViewText(R.id.widget_status, when {
                 selected.isEmpty() -> "点“配置”选择标的，或打开应用添加"
                 selected.size > capacity -> "另 ${selected.size - capacity} 项 · 拉高组件查看更多"
-                else -> "后台约15分钟检查 · 点击行情打开应用"
+                else -> if (WidgetLiveService.running) "60秒持续刷新 · 常驻通知中可停止" else "省电检查约15分钟 · 点刷新恢复持续监控"
             })
             manager.updateAppWidget(id, views)
         }

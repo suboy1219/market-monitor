@@ -202,6 +202,16 @@ test('Harmony stablecoins use their own CNY prices and display non-realtime sour
   assert.equal(JSON.parse(saved).quotes.usdtrmb.ts, Date.parse(`${day}T00:00Z`));
 });
 
+test('Harmony warns when every Bitcoin source is still old without treating closed-market or daily quotes as failed', () => {
+  const document = stamp => JSON.stringify({ ok: true, quotes: [{ key: 'btc', last: 44000, ts: stamp, source: 'Bitcoin source' }] });
+  const old = document(Date.now() - 86400000), fresh = document(Date.now() - 1000);
+  assert.match(market.missingIndices(initial(), old), /比特币备用源仍未提供新报价/);
+  assert.doesNotMatch(market.missingIndices(initial(), fresh), /备用源仍未提供/);
+  const disabled = market.toggleIndex(initial(), 'btc');
+  assert.doesNotMatch(market.missingIndices(disabled, old), /备用源仍未提供/);
+  assert.doesNotMatch(market.missingIndices(initial(), snapshot()), /备用源仍未提供/);
+});
+
 test('Harmony public request guard rejects credential URLs, local hosts and unrelated CDN paths', () => {
   for (const url of ['http://qt.gtimg.cn/q=x', 'https://127.0.0.1/', 'https://user:pass@qt.gtimg.cn/q=x', 'https://qt.gtimg.cn:443/q=x', 'https://qt.gtimg.cn@evil.example/', 'https://cdn.jsdelivr.net/npm/unrelated/index.js', 'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json']) {
     assert.throws(() => market.assertPublicMarketUrl(url), /Unsupported/);
@@ -289,6 +299,7 @@ function nativeHttp(response) {
     module: mod, exports: mod.exports,
     require(name) {
       if (name === '@kit.NetworkKit') return { http: sdk };
+      if (name === '@kit.PerformanceAnalysisKit') return { hilog: { info() {}, warn() {} } };
       if (name === '@kit.ArkTS') return { util: { TextDecoder: { create: encoding => ({ decodeToString: value => new TextDecoder(encoding).decode(value) }) } } };
       if (name === '../generated/market') return market;
       throw new Error(name);

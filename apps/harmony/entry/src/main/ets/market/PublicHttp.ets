@@ -1,17 +1,22 @@
 import { http } from '@kit.NetworkKit';
 import { util } from '@kit.ArkTS';
-import { assertPublicMarketUrl } from '../generated/market';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { assertPublicMarketUrl, sourceHealthJson } from '../generated/market';
 
 // Each refresh owns its native handles. Page hiding or the total deadline stops
 // active requests, and prevents a queued provider fallback from starting.
 export class PublicHttp {
   private stopped: boolean = false;
+  private startedAt: number = Date.now();
   private pending: Map<http.HttpRequest, () => void> = new Map();
   private deadline: number = setTimeout(() => this.cancel(), 18000);
 
   async getText(url: string, headersJson: string): Promise<string> {
     assertPublicMarketUrl(url);
     if (this.stopped) throw new Error('Request aborted');
+    const host = url.split('/')[2];
+    const startedAt = Date.now();
     const task = http.createHttp();
     let timeout: number = -1;
     try {
@@ -26,6 +31,7 @@ export class PublicHttp {
           expectDataType: http.HttpDataType.ARRAY_BUFFER,
           connectTimeout: 8000, readTimeout: 8000, usingCache: false
         }).then(response => {
+          hilog.info(0x0000, 'MarketHttp', '%{public}s HTTP %{public}d in %{public}d ms', host, response.responseCode, Date.now() - startedAt);
           if (response.responseCode !== 200) {
             reject(new Error(`HTTP ${response.responseCode}`));
             return;
@@ -36,6 +42,12 @@ export class PublicHttp {
           resolve(decoder.decodeToString(new Uint8Array(response.result as ArrayBuffer)));
         }).catch((error: Error) => reject(error));
       });
+    } catch (error) {
+      // Public hostname only: no request parameters, headers or response bodies.
+      const failure = error as BusinessError;
+      const message = failure.message || `${error}`;
+      hilog.warn(0x0000, 'MarketHttp', '%{public}s failed (%{public}d): %{public}s', host, failure.code || 0, message);
+      throw new Error(message);
     } finally {
       clearTimeout(timeout);
       this.pending.delete(task);
@@ -44,6 +56,7 @@ export class PublicHttp {
   }
 
   cancel(): void {
+    if (!this.stopped) hilog.info(0x0000, 'MarketSources', 'Round %{public}d ms; %{public}s', Date.now() - this.startedAt, sourceHealthJson());
     this.stopped = true;
     clearTimeout(this.deadline);
     this.pending.forEach((reject: () => void) => {

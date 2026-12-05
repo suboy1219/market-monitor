@@ -16,6 +16,7 @@ import { indexWidgetRows } from './src/widgetRows';
 import { HomeSettings } from './src/HomeControls';
 import SortableList, { SortScrollContext } from './src/SortableList';
 import { useAutoRefresh } from './src/useAutoRefresh';
+import PriceMonitor from './src/PriceMonitor';
 
 const PREFS = 'market-monitor:preferences:v1', CACHE = 'market-monitor:snapshot:v1';
 function Monitor() {
@@ -143,9 +144,10 @@ function Monitor() {
       {!ready && <ActivityIndicator color={c.brand} />}
       <SortableList items={rows} keyOf={row => row.key} nameOf={row => row.name} disabled={!ready} onMove={(source, target) => setWatchlist(previous => moveWatchItem(previous, source, target, item => item.key))} renderItem={(row, handle) => <View testID={`index-card-${row.key}`} style={[s.card, row.stale && s.stale]}>
         <View style={s.row}>{handle}<View style={s.flex}><Text style={s.name}>{row.name}</Text>{!!row.alias && <Text style={s.detail}>{row.canonicalName}</Text>}</View><TrendIcon name={row.name} onPress={() => setHistory({ kind: 'index', id: row.key, name: row.name, subtitle: row.canonicalName })} /><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.name}`} onPress={() => deleteTarget(row.key)}><Text style={s.buttonText}>删除</Text></Pressable></View>
-        <View style={[s.values, row.stale && { opacity: 0.5 }]}><Text testID={`index-price-${row.key}`} style={s.price}>{row.priceText}</Text><Text style={[s.change, row.tone === 'up' && { color: c.up }, row.tone === 'down' && { color: c.down }]}>{row.changeText}</Text></View>
-        <Text style={s.muted}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}</Text>
-        {row.source.includes('日度参考价') && <Text style={s.muted}>{row.source}</Text>}
+        <View style={s.quoteArea}>
+          <View style={s.quotePrice}><Text testID={`index-price-${row.key}`} style={[s.price, row.stale && { opacity: 0.5 }]}>{row.priceText}</Text><Text style={s.muted}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}</Text>{row.source.includes('日度参考价') && <Text style={s.muted}>{row.source}</Text>}</View>
+          <View style={s.quoteRight}><Text style={[s.change, row.stale && { opacity: 0.5 }, row.tone === 'up' && { color: c.up }, row.tone === 'down' && { color: c.down }]}>{row.changeText}</Text><PriceMonitor id={`index:${row.key}`} name={row.name} unit={row.valueUnit} price={demo ? undefined : quotes[row.key]?.last} decimals={row.decimals} disabled={!ready || demo} /></View>
+        </View>
       </View>} />
       {!watchlist.length && <Text style={s.muted}>监控列表为空，请打开“设置”添加指数。</Text>}
       <Text style={s.footer}>涨红跌绿 · 情绪变化以点计</Text>
@@ -165,7 +167,8 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   button: { borderRadius: 8, minHeight: 40, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: c.line, justifyContent: 'center' }, buttonText: { color: c.brand, fontSize: 13 },
   card: { backgroundColor: c.panel, borderColor: c.line, borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 8 }, stale: { borderStyle: 'dashed' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 }, flex: { flex: 1 }, name: { color: c.text, fontSize: 13, fontWeight: '600' },
-  detail: { color: c.muted, fontSize: 10, marginTop: 5, lineHeight: 16 }, values: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginVertical: 4 },
+  detail: { color: c.muted, fontSize: 10, marginTop: 5, lineHeight: 16 },
+  quoteArea: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }, quotePrice: { flexGrow: 1, flexShrink: 1, gap: 3 }, quoteRight: { alignItems: 'flex-end', marginLeft: 'auto', gap: 4, maxWidth: '100%' },
   price: { color: c.text, fontSize: 20, fontVariant: ['tabular-nums'], fontWeight: '600' }, change: { color: c.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
   settings: { backgroundColor: c.panel, padding: 16, borderRadius: 12, gap: 12, marginTop: 14, marginBottom: 16 },
   options: { flexDirection: 'row', gap: 10 }, option: { flex: 1, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: c.line, borderRadius: 8 }, optionSelected: { borderColor: c.brand, backgroundColor: c.line },

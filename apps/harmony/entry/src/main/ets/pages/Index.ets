@@ -18,6 +18,7 @@ struct Index {
   private nextRefreshAt: number = 0;
   @State private ready: boolean = false;
   @State private settings: boolean = false;
+  @State private stockSettings: boolean = false;
   @State private message: string = '正在读取本地行情…';
   @State private dualPane: boolean = false;
   @State private selectedPane: string = 'index';
@@ -206,23 +207,26 @@ struct Index {
 
   @Builder
   private indexPanel() {
-    Column({ space: 12 }) {
-      Row({ space: 12 }) {
-        Text('指数监控').fontColor($r('app.color.market_text')).fontSize(22).fontWeight(FontWeight.Bold).layoutWeight(1)
-        Button(this.settings ? '完成' : '添加 / 管理').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(14).onClick(() => {
+    Column({ space: 8 }) {
+      Row({ space: 6 }) {
+        Text('指数监控').fontColor($r('app.color.market_text')).fontSize(18).fontWeight(FontWeight.Bold).maxLines(1).layoutWeight(1)
+        Button(this.settings ? '完成' : '添加 / 管理').height(32).padding({ left: 12, right: 12 }).backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(13).onClick(() => {
           this.settings = !this.settings;
           if (!this.settings) this.refresh();
         }).enabled(this.ready && !this.busy)
-        Button(this.busy ? '处理中…' : '刷新').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).onClick(() => this.refresh()).enabled(this.ready && !this.busy)
-      }.width('100%')
-      Text(this.refreshLabel()).id('index-refresh-countdown').fontSize(12).fontColor($r('app.color.market_muted')).width('100%')
+        Button(this.busy ? '处理中…' : '刷新').height(32).padding({ left: 12, right: 12 }).fontSize(13).backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).onClick(() => this.refresh()).enabled(this.ready && !this.busy)
+      }.width('100%').height(36)
+      Row({ space: 8 }) {
+        Text(this.refreshLabel()).id('index-refresh-countdown').fontSize(11).fontColor($r('app.color.market_muted')).maxLines(1)
+        Text(this.settings ? '选择监控标的' : '长按拖动 · 自动保存').fontSize(11).fontColor($r('app.color.market_muted'))
+          .layoutWeight(1).textAlign(TextAlign.End).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }.width('100%').height(20)
       if (this.message.length > 0) {
         Text(this.message).fontSize(12).fontColor($r('app.color.market_warning')).width('100%')
       }
       if (!this.ready) {
         Button('重新读取').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).onClick(() => this.initialize()).enabled(!this.busy)
       } else if (this.settings) {
-        Text('选择监控标的').fontColor($r('app.color.market_text')).fontSize(16).width('100%')
         List({ space: 8 }) {
           ForEach(this.choices, (choice: IndexChoice) => {
             ListItem() {
@@ -235,7 +239,6 @@ struct Index {
           }, (choice: IndexChoice) => `${choice.key}:${choice.enabled}`)
         }.layoutWeight(1).width('100%').id('index-list')
       } else {
-        Text('长按卡片拖动排序 · 松手自动保存').fontSize(12).fontColor($r('app.color.market_muted')).width('100%')
         if (this.rows.length === 0) {
           Text('暂无监控标的，请点击“添加 / 管理”添加。').fontColor($r('app.color.market_text')).fontSize(14)
         }
@@ -272,30 +275,33 @@ struct Index {
   }
 
   build() {
-    Column({ space: 12 }) {
-      Row({ space: 8 }) {
-        Text('外观').fontSize(14).fontColor($r('app.color.market_muted')).layoutWeight(1)
-        Button('亮色').id('theme-light').fontSize(14)
-          .backgroundColor(this.themeMode === 'light' ? $r('app.color.market_brand') : $r('app.color.market_panel'))
-          .fontColor(this.themeMode === 'light' ? $r('app.color.market_on_brand') : $r('app.color.market_text'))
-          .accessibilityText(this.themeMode === 'light' ? '亮色，已选择' : '亮色')
-          .enabled(this.themeReady && !this.themeSaving).onClick(() => this.changeTheme('light'))
-        Button('暗色').id('theme-dark').fontSize(14)
-          .backgroundColor(this.themeMode === 'dark' ? $r('app.color.market_brand') : $r('app.color.market_panel'))
-          .fontColor(this.themeMode === 'dark' ? $r('app.color.market_on_brand') : $r('app.color.market_text'))
-          .accessibilityText(this.themeMode === 'dark' ? '暗色，已选择' : '暗色')
-          .enabled(this.themeReady && !this.themeSaving).onClick(() => this.changeTheme('dark'))
-      }.width('100%').id('theme-selector')
+    Column({ space: 8 }) {
+      // Appearance is a shared management control, not a permanent toolbar.
+      if (this.settings || this.stockSettings) {
+        Row({ space: 8 }) {
+          Text('外观').fontSize(14).fontColor($r('app.color.market_muted')).layoutWeight(1)
+          Button('亮色').id('theme-light').fontSize(13).height(32).padding({ left: 12, right: 12 })
+            .backgroundColor(this.themeMode === 'light' ? $r('app.color.market_brand') : $r('app.color.market_panel'))
+            .fontColor(this.themeMode === 'light' ? $r('app.color.market_on_brand') : $r('app.color.market_text'))
+            .accessibilityText(this.themeMode === 'light' ? '亮色，已选择' : '亮色')
+            .enabled(this.themeReady && !this.themeSaving).onClick(() => this.changeTheme('light'))
+          Button('暗色').id('theme-dark').fontSize(13).height(32).padding({ left: 12, right: 12 })
+            .backgroundColor(this.themeMode === 'dark' ? $r('app.color.market_brand') : $r('app.color.market_panel'))
+            .fontColor(this.themeMode === 'dark' ? $r('app.color.market_on_brand') : $r('app.color.market_text'))
+            .accessibilityText(this.themeMode === 'dark' ? '暗色，已选择' : '暗色')
+            .enabled(this.themeReady && !this.themeSaving).onClick(() => this.changeTheme('dark'))
+        }.width('100%').id('theme-selector')
+      }
       if (this.themeError.length > 0) {
         Text(this.themeError).fontSize(12).fontColor($r('app.color.market_warning')).width('100%')
       }
       if (!this.dualPane) {
         Row({ space: 8 }) {
-          Button('指数').layoutWeight(1)
+          Button('指数').layoutWeight(1).height(32).fontSize(13)
             .backgroundColor(this.selectedPane === 'index' ? $r('app.color.market_brand') : $r('app.color.market_line'))
             .fontColor(this.selectedPane === 'index' ? $r('app.color.market_on_brand') : $r('app.color.market_text'))
             .onClick(() => { this.selectedPane = 'index'; })
-          Button('个股').layoutWeight(1)
+          Button('个股').layoutWeight(1).height(32).fontSize(13)
             .backgroundColor(this.selectedPane === 'stock' ? $r('app.color.market_brand') : $r('app.color.market_line'))
             .fontColor(this.selectedPane === 'stock' ? $r('app.color.market_on_brand') : $r('app.color.market_text'))
             .onClick(() => { this.selectedPane = 'stock'; })
@@ -303,7 +309,7 @@ struct Index {
       }
       // Keep both panes mounted while changing orientation, preserving edits,
       // scroll positions and the user's saved selections.
-      Row({ space: this.dualPane ? 20 : 0 }) {
+      Row({ space: this.dualPane ? 12 : 0 }) {
         Column() { this.indexPanel() }
           .layoutWeight(1).height('100%').id('index-pane')
           .visibility(this.dualPane || this.selectedPane === 'index' ? Visibility.Visible : Visibility.None)
@@ -311,11 +317,11 @@ struct Index {
           Divider().vertical(true).color($r('app.color.market_line')).width(1).height('100%')
         }
         Column() {
-          StockPanel({ active: this.pageVisible && (this.dualPane || this.selectedPane === 'stock') })
+          StockPanel({ active: this.pageVisible && (this.dualPane || this.selectedPane === 'stock'), settings: $stockSettings })
         }.layoutWeight(1).height('100%').id('stock-pane')
           .visibility(this.dualPane || this.selectedPane === 'stock' ? Visibility.Visible : Visibility.None)
       }.layoutWeight(1).width('100%').alignItems(VerticalAlign.Top)
-    }.width('100%').height('100%').padding(16).backgroundColor($r('app.color.market_background'))
+    }.width('100%').height('100%').padding({ top: 8, bottom: 12, left: 12, right: 12 }).backgroundColor($r('app.color.market_background'))
       .onAreaChange((_oldArea: Area, area: Area) => {
         this.dualPane = useDualPane(Number(area.width), Number(area.height));
       })

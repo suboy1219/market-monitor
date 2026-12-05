@@ -11,6 +11,7 @@ import { stockWidgetRows } from './widgetRows';
 import { readStockPreferences, StockPreferences, writeStockPreferences } from './stockPreferences';
 import SortableList from './SortableList';
 import { useAutoRefresh } from './useAutoRefresh';
+import PriceMonitor from './PriceMonitor';
 
 const CACHE = 'market-monitor:stocks:snapshot:v1';
 
@@ -159,8 +160,7 @@ export default forwardRef<StockMonitorHandle, StockMonitorProps>(function StockM
       void commitTargets({ symbols: moveWatchItem(symbols, source, target, symbol => symbol), aliases }).then(saved => { if (saved) setInputError(''); });
     }} renderItem={(row, handle) => <View testID={`stock-card-${row.symbol}`} style={[s.card, row.stale && s.stale]}>
       <View style={s.cardHeader}>{handle}<View style={s.flex}><Text style={s.symbol}>{row.symbol}<Text style={s.market}>  {row.market} · {row.currency}</Text></Text><Text style={s.company}>{row.name}</Text>{row.name !== row.canonicalName && <Text style={s.meta}>{row.canonicalName}</Text>}</View><TrendIcon name={row.symbol} onPress={() => setHistory({ kind: 'stock', id: row.symbol, name: row.symbol, subtitle: row.canonicalName === row.symbol ? row.name : `${row.name}${row.name === row.canonicalName ? '' : ` · ${row.canonicalName}`}` })} /><Pressable accessibilityRole="button" accessibilityLabel={`删除 ${row.symbol}`} disabled={saving} onPress={() => void remove(row.symbol)} style={s.remove}><Text style={s.meta}>删除</Text></Pressable></View>
-      <View style={[s.values, row.stale && s.disabled]}><Text testID={`stock-price-${row.symbol}`} style={s.price}>{row.priceText}</Text><View style={s.changes}><Text style={[s.change, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={s.quoteMeta}>{row.absoluteChangeText} {row.currency}</Text></View></View>
-      <Text style={s.quoteMeta}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}</Text>
+      <View style={s.values}><View style={s.quotePrice}><Text testID={`stock-price-${row.symbol}`} style={[s.price, row.stale && s.disabled]}>{row.priceText}</Text><Text style={s.quoteMeta}>{row.ageText}{row.stale && row.source ? ' · 数据偏旧' : ''}</Text></View><View style={s.changes}><View style={[s.changes, row.stale && s.disabled]}><Text style={[s.change, row.tone === 'up' && s.up, row.tone === 'down' && s.down]}>{row.changeText}</Text><Text style={s.quoteMeta}>{row.absoluteChangeText} {row.currency}</Text></View><PriceMonitor id={`stock:${row.symbol}`} name={row.name} unit={row.currency} price={demo ? undefined : quotes[row.key]?.last} decimals={row.market === 'HK' ? 3 : 2} disabled={!ready || demo || saving} /></View></View>
     </View>} />
     <Text style={s.footer}>涨红跌绿 · 自选保存在本机 · 盘前盘后不混入常规报价</Text>
     {history && <HistoryModal key={history.id} target={history} url={url} onClose={() => setHistory(null)} onEdit={() => { setEditing(history.id); setInput(history.id); setAlias(aliases[history.id] || ''); setInputError(''); setHistory(null); onEditStart?.(); }} />}
@@ -179,8 +179,8 @@ const createStyles = (c: ThemeColors) => StyleSheet.create({
   emptyText: { color: c.muted, fontSize: 14, lineHeight: 23 }, card: { padding: 10, borderRadius: 10, backgroundColor: c.panel, borderColor: c.line, borderWidth: 1, marginBottom: 8 }, stale: { borderStyle: 'dashed' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, flex: { flex: 1 }, symbol: { color: c.text, fontSize: 15, fontWeight: '700' },
   market: { color: c.muted, fontSize: 12, fontWeight: '400' }, company: { color: c.muted, fontSize: 12, marginTop: 2 }, remove: { padding: 8 },
-  values: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginVertical: 4 }, price: { color: c.text, fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  changes: { alignItems: 'flex-end' }, change: { color: c.muted, fontSize: 14 }, up: { color: c.up }, down: { color: c.down }, disabled: { opacity: 0.5 },
+  values: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginVertical: 4 }, quotePrice: { flexGrow: 1, flexShrink: 1, gap: 3 }, price: { color: c.text, fontSize: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  changes: { alignItems: 'flex-end', marginLeft: 'auto', gap: 4, maxWidth: '100%' }, change: { color: c.muted, fontSize: 14 }, up: { color: c.up }, down: { color: c.down }, disabled: { opacity: 0.5 },
   quoteMeta: { color: c.muted, fontSize: 11, lineHeight: 16 },
   footer: { color: c.muted, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: 16 },
 });

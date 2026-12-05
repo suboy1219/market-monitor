@@ -96,8 +96,8 @@ android {
         applicationId (project.findProperty("marketApplicationId") ?: "com.marketmonitor")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11
-        versionName "0.1.10"
+        versionCode 16
+        versionName "0.1.15"
     }
     signingConfigs {
         debug {

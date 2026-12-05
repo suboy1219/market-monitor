@@ -50,6 +50,7 @@ test('public transport blocks local/HTTP/credential URLs and already-aborted req
   let calls = 0;
   t.mock.method(global, 'fetch', async () => { calls++; return Response.json({}); });
   const transport = createPublicTransport();
+  for (const url of ['https://www.bitstamp.net/api/v2/balance/', 'https://www.bitstamp.net/api/v2/ticker/ethusd/', 'https://api.coinpaprika.com/v1/tickers/eth-ethereum', 'https://api.coinpaprika.com/v1/tickers/btc-bitcoin?quotes=USDT', 'https://api.exchange.coinbase.com/accounts', 'https://api.exchange.coinbase.com/products/BTC-USDT/ticker', 'https://api-pub.bitfinex.com/v2/auth/r/wallets', 'https://api-pub.bitfinex.com/v2/trades/tBTCF0:USTF0/hist?limit=1']) await assert.rejects(transport.getJson(url), /Unsupported/);
   for (const url of ['http://10.0.2.2:8787/v1/indices', 'https://127.0.0.1/v1/indices', 'https://example.com/quotes', 'https://user:pass@query1.finance.yahoo.com/quotes', 'https://cdn.jsdelivr.net/npm/unrelated/index.js', 'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json', 'https://api.coinlore.net:443/api/tickers/', 'https://api.coinlore.net@evil.example/quotes', 'https://api.coinlore.net/\\evil.example', 'https://api.coinlore.net/api/#fragment']) await assert.rejects(transport.getJson(url), /Unsupported/);
   const controller = new AbortController(); controller.abort();
   await assert.rejects(createPublicTransport(controller.signal).getJson('https://query1.finance.yahoo.com/quotes'), /aborted/);

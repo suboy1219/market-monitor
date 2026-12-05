@@ -5,6 +5,7 @@
         <TextView android:id="@+id/widget_config" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center" android:text="配置" android:textColor="#76e0ca" android:textSize="12sp" android:contentDescription="配置桌面标的" />
         <TextView android:id="@+id/widget_refresh" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center" android:text="刷新" android:textColor="#76e0ca" android:textSize="12sp" android:contentDescription="刷新桌面行情" />
     </LinearLayout>
+    <TextView android:id="@+id/widget_countdown" android:layout_width="match_parent" android:layout_height="20dp" android:gravity="center_vertical" android:text="等待安排刷新" android:textColor="#76e0ca" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
     <LinearLayout android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
     <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="24dp" android:gravity="center_vertical" android:text="添加后点配置选择标的" android:textSize="10sp" android:textColor="#91a4b7" android:maxLines="1" android:ellipsize="end" />
 </LinearLayout>

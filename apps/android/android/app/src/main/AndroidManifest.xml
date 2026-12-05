@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
       android:name=".MainApplication"
@@ -35,9 +37,14 @@
           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
           <action android:name="android.intent.action.BOOT_COMPLETED" />
           <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+          <action android:name="android.intent.action.TIME_SET" />
+          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
         </intent-filter>
         <meta-data android:name="android.appwidget.provider" android:resource="@xml/market_widget_info" />
       </receiver>
       <service android:name=".MarketRefreshJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
+      <service android:name=".WidgetLiveService" android:exported="false" android:foregroundServiceType="specialUse">
+        <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled continuous home-screen market monitoring with a visible notification and a stop action; refreshes public quotes every 60 seconds after each attempt." />
+      </service>
     </application>
 </manifest>

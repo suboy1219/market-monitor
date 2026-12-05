@@ -1,10 +1,12 @@
-import { buildRows, DEFAULT_INDEX_KEYS, INDEX_CATALOG, mergeQuotes, moveWatchItem, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap } from '@market-monitor/core';
+import { buildRows, DEFAULT_INDEX_KEYS, INDEX_CATALOG, isStale, mergeQuotes, moveWatchItem, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap } from '@market-monitor/core';
 import { addStock, buildStockRows, MAX_STOCKS, mergeStockQuotes, normalizeStockWatchlist, parseStockSnapshot, STOCK_RECOMMENDATIONS, stockIdentity, StockQuoteMap } from '@market-monitor/core';
-import { assertPublicMarketUrl as assertSourceUrl, fetchPublicIndices, fetchPublicStocks } from '@market-monitor/public-market';
+import { assertPublicMarketUrl as assertSourceUrl, cryptoSourceHealthJson, fetchPublicIndices, fetchPublicStocks } from '@market-monitor/public-market';
 
 // Keep dynamic TS inside a generated ES module. ArkTS exchanges explicit models
 // and JSON strings rather than importing the shared TS's dynamic types.
 export type RequestText = (url: string, headersJson: string) => Promise<string>;
+const publicSourceScope = {};
+export function sourceHealthJson(): string { return cryptoSourceHealthJson(publicSourceScope); }
 
 // Quote refreshes and sorting may finish in either order. Run each change
 // against the last committed document so neither can overwrite the other.
@@ -91,7 +93,7 @@ export async function loadIndices(request: RequestText): Promise<string> {
     assertPublicMarketUrl(url);
     return request(url, JSON.stringify({ Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 MarketMonitor/0.1 HarmonyOS', ...headers }));
   }
-  const result = await fetchPublicIndices({ getText, getJson: async (url, headers) => JSON.parse(await getText(url, headers)) }, { yahooConcurrency: 2 });
+  const result = await fetchPublicIndices({ sourceScope: publicSourceScope, getText, getJson: async (url, headers) => JSON.parse(await getText(url, headers)) }, { yahooConcurrency: 2 });
   if (!result.quotes.length) throw new Error('暂未取得行情，请检查网络后刷新；已有报价保留原时间。');
   return JSON.stringify({ ok: true, ...result });
 }
@@ -105,7 +107,10 @@ export function mergeIndexState(saved: string, snapshotJson: string): string {
 export function missingIndices(saved: string, snapshotJson: string): string {
   const state = readState(saved), snapshot = parseSnapshot(JSON.parse(snapshotJson));
   const missing = INDEX_CATALOG.filter(def => state.enabled.includes(def.key) && !snapshot.quotes.some(quote => quote.key === def.key));
-  return missing.length ? `本次未取得：${missing.map(def => def.name).join('、')}；已有报价保留原时间。` : '';
+  const notices = missing.length ? [`本次未取得：${missing.map(def => def.name).join('、')}；已有报价保留原时间。`] : [];
+  const bitcoin = snapshot.quotes.find(quote => quote.key === 'btc');
+  if (state.enabled.includes('btc') && bitcoin && isStale(bitcoin)) notices.push('比特币备用源仍未提供新报价，保留原始源时间。');
+  return notices.join(' ');
 }
 // Wrap rather than re-export: generated .d.ts must resolve without npm packages
 // in the independent DevEco project.

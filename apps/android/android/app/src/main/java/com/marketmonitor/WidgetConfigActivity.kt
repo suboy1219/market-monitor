@@ -35,7 +35,8 @@ class WidgetConfigActivity : Activity() {
             if (selected.isEmpty()) { Toast.makeText(this@WidgetConfigActivity, "请至少选择一个标的", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
             val ordered = rows.map { it.getString("id") }.filter { it in selected }
             if (!MarketHomeStore.prefs(this@WidgetConfigActivity).edit().putString("widget:$id", ordered.joinToString("|")).commit()) { Toast.makeText(this@WidgetConfigActivity, "保存失败，请重试", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-            MarketWidgetProvider.update(this@WidgetConfigActivity, id); MarketRefreshJob.schedule(this@WidgetConfigActivity); MarketRefreshJob.refresh(this@WidgetConfigActivity)
+            MarketWidgetProvider.update(this@WidgetConfigActivity, id)
+            if (!WidgetLiveService.start(this@WidgetConfigActivity, refresh = true)) { MarketRefreshJob.schedule(this@WidgetConfigActivity); MarketRefreshJob.refresh(this@WidgetConfigActivity) }
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)); finish()
         } })
         setContentView(body)

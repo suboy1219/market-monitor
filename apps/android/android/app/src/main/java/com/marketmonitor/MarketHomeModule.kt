@@ -19,6 +19,16 @@ class MarketHomeModule(private val context: ReactApplicationContext) : ReactCont
         } catch (e: Exception) { promise.reject("HOME_SAVE", "桌面行情同步失败", e) }
     }
     @ReactMethod fun getRows(promise: Promise) { promise.resolve(MarketHomeStore.rowsJson(context).toString()) }
+    @ReactMethod fun widgetLiveEnabled(promise: Promise) { promise.resolve(WidgetLiveService.enabled(context)) }
+    @ReactMethod fun setWidgetLiveEnabled(enabled: Boolean, promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            MarketHomeStore.prefs(context).edit().putBoolean("widgetLiveEnabled", enabled).apply()
+            if (enabled) {
+                if (WidgetLiveService.start(context, refresh = true)) promise.resolve(null)
+                else promise.reject("WIDGET_LIVE", "请先添加桌面小组件，再开启持续刷新。")
+            } else { WidgetLiveService.stop(context); promise.resolve(null) }
+        }
+    }
     // Android deadlines remain active even if background JS frame timers pause.
     @ReactMethod fun deadline(ms: Double, promise: Promise) {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ promise.reject("MARKET_TIMEOUT", "行情请求超时") }, ms.toLong().coerceIn(1000, 45000))
@@ -30,6 +40,36 @@ class MarketHomeModule(private val context: ReactApplicationContext) : ReactCont
     }
     @ReactMethod fun openAlerts(id: String, name: String) {
         context.startActivity(Intent(context, PriceAlertActivity::class.java).putExtra("targetId", id).putExtra("targetName", name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    @ReactMethod fun getPriceAlerts(promise: Promise) {
+        try {
+            PriceAlerts.channel(context)
+            promise.resolve(org.json.JSONObject().put("rules", PriceAlerts.rules(context)).put("allowed", PriceAlerts.allowed(context)).toString())
+        } catch (e: Exception) { promise.reject("ALERT_READ", "价格提醒读取失败", e) }
+    }
+    @ReactMethod fun setPriceAlert(id: String, name: String, side: String, threshold: Double?, promise: Promise) {
+        try {
+            require(MarketHomeStore.allRows(context).any { it.getString("id") == id }) { "请等待行情同步后重试" }
+            PriceAlerts.saveSide(context, id, name, side, threshold)
+            promise.resolve(null)
+        } catch (e: Exception) { promise.reject("ALERT_SAVE", e.message ?: "价格提醒保存失败", e) }
+    }
+    @ReactMethod fun evaluatePriceAlerts(promise: Promise) {
+        try {
+            PriceAlerts.evaluate(context, MarketHomeStore.allRows(context))
+            MarketRefreshJob.refresh(context)
+            promise.resolve(null)
+        } catch (e: Exception) { promise.reject("ALERT_CHECK", "提醒已保存，行情检查失败，请刷新重试", e) }
+    }
+    @ReactMethod fun openPriceAlertNotifications(promise: Promise) {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "market_price_alerts_v1")
+            else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            promise.resolve(null)
+        } catch (e: Exception) { promise.reject("ALERT_SETTINGS", "无法打开通知设置", e) }
     }
 }
 class MarketHomePackage : ReactPackage {
