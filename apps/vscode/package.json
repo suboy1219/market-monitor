@@ -1,45 +1,140 @@
 {
-  "name": "market-monitor-vscode", "displayName": "Market Monitor", "version": "0.1.0", "private": true,
-  "description": "指数和股票自选监控：侧栏、自选与状态栏报价。", "publisher": "market-monitor-local",
-  "engines": { "vscode": "^1.95.0" }, "categories": ["Other"],
-  "activationEvents": ["onStartupFinished"], "main": "./dist/extension.js",
-  "scripts": { "build": "tsc --noEmit && node ../../scripts/build-vscode.cjs" },
-  "dependencies": { "@market-monitor/core": "0.1.0" },
-  "devDependencies": { "@types/vscode": "~1.95.0" },
+  "name": "market-monitor-vscode",
+  "displayName": "Market Monitor",
+  "version": "0.2.0",
+  "private": true,
+  "description": "与 App 共用界面的行情监控：指数、美港股、历史走势、价格提醒和状态栏报价。",
+  "publisher": "hkle",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/suboy1219/market-monitor.git",
+    "directory": "apps/vscode"
+  },
+  "homepage": "https://github.com/suboy1219/market-monitor#vs-code",
+  "bugs": {
+    "url": "https://github.com/suboy1219/market-monitor/issues"
+  },
+  "keywords": ["market", "stocks", "finance", "watchlist", "行情", "美股", "港股"],
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#003d43",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "files": ["dist/extension.js", "dist/dashboard.js", "dist/sidebar.js", "media/market.svg", "media/icon.png", "README.md", "CHANGELOG.md"],
+  "scripts": {
+    "build": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json && node ../../scripts/build-vscode.cjs",
+    "package": "npm run build && vsce package --no-dependencies --out ../../output/market-monitor-vscode-0.2.0.vsix"
+  },
+  "dependencies": {
+    "@market-monitor/core": "0.1.0",
+    "@market-monitor/public-market": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.95.0",
+    "@vscode/vsce": "^4.1.1"
+  },
   "contributes": {
     "commands": [
-      { "command": "marketMonitor.refresh", "title": "Market Monitor: 刷新指数" },
-      { "command": "marketMonitor.select", "title": "Market Monitor: 选择关注指数" },
-      { "command": "marketMonitor.configure", "title": "Market Monitor: 设置行情服务地址" },
-      { "command": "marketMonitor.stocks.add", "title": "Market Monitor: 添加股票自选", "icon": "$(add)" },
-      { "command": "marketMonitor.stocks.remove", "title": "Market Monitor: 删除股票标的", "icon": "$(trash)" },
-      { "command": "marketMonitor.stocks.refresh", "title": "Market Monitor: 刷新股票", "icon": "$(refresh)" },
-      { "command": "marketMonitor.stocks.edit", "title": "Market Monitor: 编辑股票标的", "icon": "$(edit)" },
-      { "command": "marketMonitor.indices.add", "title": "Market Monitor: 添加指数标的", "icon": "$(add)" },
-      { "command": "marketMonitor.indices.edit", "title": "Market Monitor: 编辑指数标的", "icon": "$(edit)" },
-      { "command": "marketMonitor.indices.remove", "title": "Market Monitor: 删除指数标的", "icon": "$(trash)" }
+      {
+        "command": "marketMonitor.open",
+        "title": "Market Monitor: 打开市场监控",
+        "icon": "$(dashboard)"
+      },
+      {
+        "command": "marketMonitor.refresh",
+        "title": "Market Monitor: 刷新行情",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "marketMonitor.configure",
+        "title": "Market Monitor: 行情来源与状态栏设置",
+        "icon": "$(settings-gear)"
+      }
     ],
-    "views": { "explorer": [{ "id": "marketMonitor.indices", "name": "指数监控" }, { "id": "marketMonitor.stocks", "name": "股票自选" }] },
-    "menus": { "view/title": [
-      { "command": "marketMonitor.refresh", "when": "view == marketMonitor.indices", "group": "navigation" },
-      { "command": "marketMonitor.select", "when": "view == marketMonitor.indices", "group": "navigation" },
-      { "command": "marketMonitor.indices.add", "when": "view == marketMonitor.indices", "group": "navigation" },
-      { "command": "marketMonitor.stocks.add", "when": "view == marketMonitor.stocks", "group": "navigation" },
-      { "command": "marketMonitor.stocks.refresh", "when": "view == marketMonitor.stocks", "group": "navigation" },
-      { "command": "marketMonitor.stocks.remove", "when": "view == marketMonitor.stocks" },
-      { "command": "marketMonitor.stocks.edit", "when": "view == marketMonitor.stocks" }
-    ], "view/item/context": [
-      { "command": "marketMonitor.indices.edit", "when": "viewItem == indexTarget", "group": "inline" },
-      { "command": "marketMonitor.indices.remove", "when": "viewItem == indexTarget", "group": "inline" },
-      { "command": "marketMonitor.stocks.edit", "when": "viewItem == stockTarget", "group": "inline" },
-      { "command": "marketMonitor.stocks.remove", "when": "viewItem == stockTarget", "group": "inline" }
-    ] },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "marketMonitor",
+          "title": "Market Monitor",
+          "icon": "media/market.svg"
+        }
+      ]
+    },
+    "views": {
+      "marketMonitor": [
+        {
+          "id": "marketMonitor.overview",
+          "type": "webview",
+          "name": "市场监控"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "marketMonitor.open",
+          "when": "view == marketMonitor.overview",
+          "group": "navigation"
+        },
+        {
+          "command": "marketMonitor.refresh",
+          "when": "view == marketMonitor.overview",
+          "group": "navigation"
+        },
+        {
+          "command": "marketMonitor.configure",
+          "when": "view == marketMonitor.overview",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Market Monitor",
       "properties": {
-        "marketMonitor.apiUrl": { "type": "string", "default": "http://127.0.0.1:8787", "scope": "machine", "description": "独立行情服务地址，不填写券商地址或密钥。" },
-        "marketMonitor.statusBarItems": { "type": "number", "default": 3, "minimum": 0, "maximum": 12, "description": "状态栏显示前几个关注指数；0 为隐藏。" }
+        "marketMonitor.dataSource": {
+          "type": "string",
+          "enum": [
+            "public",
+            "api"
+          ],
+          "enumDescriptions": [
+            "直连与 Android 相同的公开 HTTPS 行情源，无需本地服务。",
+            "使用自定义独立行情服务。"
+          ],
+          "default": "public",
+          "scope": "machine",
+          "description": "行情来源。更改后重新打开监控面板，保留本地自选。"
+        },
+        "marketMonitor.apiUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8787",
+          "scope": "machine",
+          "description": "仅在 dataSource 为 api 时使用。独立行情服务地址，不填写券商地址或密钥。"
+        },
+        "marketMonitor.statusBarItems": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 12,
+          "description": "首次使用时默认勾选前几个指数；0 为默认不选。侧栏逐项勾选后，以保存的选择为准。"
+        },
+        "marketMonitor.notifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用本机价格提醒，通过 VS Code 通知显示。退出 VS Code 后停止检查。"
+        }
       }
     }
-  }
+  },
+  "license": "UNLICENSED"
 }

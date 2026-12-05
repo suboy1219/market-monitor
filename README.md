@@ -249,15 +249,19 @@ npm.cmd run prepare:wechat
 
 ## VS Code
 
-运行 `npm.cmd run build` 后，用 VS Code 单独打开 `apps/vscode`，按 F5 启动扩展开发宿主。
+VS Code 插件 0.2.0 直接复用 Android App 的卡片页面，支持指数 / 个股、标的管理与排序、别名、主题、60 秒刷新倒计时、历史曲线/逐日列表及本机价格提醒。活动栏提供行情摘要，状态栏默认显示前三个指数；点击可打开完整监控面板。默认直连与 App 相同的公开 HTTPS 源，无需另外运行行情服务。
 
-- 资源管理器中出现“指数监控”侧栏。
-- 默认状态栏显示前三个关注指数。
-- 命令面板提供刷新、选择关注指数、设置行情服务地址。
-- 设置 `marketMonitor.statusBarItems` 可调整状态栏条目数量。
-- 每端的关注配置目前各自保存在本地；没有跨端账号同步。
+运行 `npm.cmd run package:vscode` 生成 `output/market-monitor-vscode-0.2.0.vsix`，再用 VS Code 的「扩展：从 VSIX 安装」选择该文件；也可运行：
 
-插件构建时将共享核心打入 `dist/extension.js`，不依赖扩展安装目录外的 workspace 包。本轮没有打 VSIX 或发布 Marketplace。
+```powershell
+code --install-extension output/market-monitor-vscode-0.2.0.vsix --force
+```
+
+安装后点击左侧 Market Monitor 图标，或从命令面板运行 `Market Monitor: 打开市场监控`。面板右上角「设置」管理主题和自选，卡片走势图标打开历史，「＋提醒」设置严格大于 / 小于的目标价。提醒通过 VS Code 通知显示，重复/较旧源时间、演示及过期报价不触发；回到条件外后重新布防。关闭面板后继续每轮结束等待 60 秒检查，退出 VS Code 后停止。
+
+`marketMonitor.statusBarItems` 控制状态栏条目数，`marketMonitor.notifications` 启停价格通知。需要自定义服务时设 `marketMonitor.dataSource=api` 并填写 `marketMonitor.apiUrl`。各端的自选、缓存与提醒分别保存在本机，不跨端同步；升级迁移旧侧栏版的自选和别名。Android 桌面小组件由 VS Code 侧栏和状态栏承担桌面展示功能。
+
+共享核心、公开行情适配器与 App 页面均打入插件，不依赖仓库或 workspace 包。源码开发可运行 `npm.cmd run build`，用 VS Code 打开 `apps/vscode` 后按 F5 启动扩展开发宿主。更多设置见 [插件说明](apps/vscode/README.md)。当前为本地 VSIX，尚未发布 Marketplace。
 
 ## 数据口径与迁移范围
 

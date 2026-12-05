@@ -26,7 +26,8 @@
     "start:android": "npm run start -w @market-monitor/android",
     "start:emulator": "node scripts/start-emulator.cjs",
     "run:android": "npm run android -w @market-monitor/android",
-    "prepare:wechat": "npm run build -w @market-monitor/core && node scripts/sync-wechat.cjs"
+    "prepare:wechat": "npm run build -w @market-monitor/core && node scripts/sync-wechat.cjs",
+    "package:vscode": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run package -w apps/vscode"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
