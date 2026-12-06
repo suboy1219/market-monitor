@@ -5,7 +5,7 @@
 <button id="edge" title="移入展开行情小组件"><span class="live-dot"></span><span>行情</span><span>‹ ›</span></button>
 <div id="panel">
   <header><div class="brand"><span class="live-dot"></span><span>MARKET <b>MONITOR</b></span></div><div class="tools"><button id="pin" title="取消置顶" aria-label="置顶" aria-pressed="true">⌖</button><button id="hide" title="收至系统托盘" aria-label="收至系统托盘">−</button><button id="quit" title="退出" aria-label="退出">×</button></div></header>
-  <section class="heading"><div><p class="eyebrow">DESKTOP WIDGET · 预览版</p><h1>市场一瞥<span> / LIVE</span></h1></div><button id="settings-toggle" title="管理监控标的" aria-label="设置">⚙</button></section>
+  <section class="heading"><div><p class="eyebrow">DESKTOP WIDGET · 预览版</p><h1>市场一瞥<span> / LIVE</span></h1></div><div class="heading-tools"><select id="theme" aria-label="外观主题" title="外观主题"><option value="dark">暗色</option><option value="light">亮色</option><option value="system">跟随系统</option></select><button id="settings-toggle" title="管理监控标的" aria-label="设置">⚙</button></div></section>
   <nav><div class="tabs"><button id="indices-tab" class="active" aria-selected="true">指数</button><button id="stocks-tab" aria-selected="false">个股</button></div><button id="refresh">↻ 刷新</button></nav>
   <section id="settings" hidden><h2>监控列表</h2><p>勾选指数；个股支持美股和港股代码。</p><div id="catalog"></div><form id="stock-form"><input id="symbol" placeholder="AAPL / 0700.HK" aria-label="股票代码" maxlength="16"><button type="submit">添加个股</button></form><div id="stock-list"></div><button id="undock">取消贴边，移回桌面</button><p id="settings-error" role="alert"></p></section>
   <div class="table-heading"><span id="list-label">监控标的</span><span>最新 / 涨跌</span></div>

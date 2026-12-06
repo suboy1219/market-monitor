@@ -22,6 +22,24 @@ const root = path.resolve(__dirname, '..');
     const realQuotes = await page.evaluate(() => JSON.parse(localStorage.getItem('market-monitor:windows:v1')).quotes.length);
     console.log(`Real public-source quotes: ${realQuotes}/18`);
     await page.screenshot({ path: path.join(root, 'output/windows-smoke/widget-real.png') });
+    // Theme changes survive refreshes/reloads and follow live OS changes only in system mode.
+    await page.locator('#theme').selectOption('light');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'light');
+    await page.screenshot({ path: path.join(root, 'output/windows-smoke/widget-light.png') });
+    await page.reload();
+    assert.equal(await page.locator('#theme').inputValue(), 'light');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+    await page.locator('#theme').selectOption('system');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+    await page.locator('#theme').selectOption('dark');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), 'dark');
+    await page.reload();
+    assert.equal(await page.locator('#theme').inputValue(), 'dark');
+    await page.waitForFunction(() => !document.querySelector('#refresh').disabled, undefined, { timeout: 35000 });
     assert.equal(await page.evaluate(() => typeof window.require), 'undefined');
     assert.equal(await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences().sandbox), true);
     // Exercise renderer merging with controlled source observations and failures.
@@ -74,6 +92,6 @@ const root = path.resolve(__dirname, '..');
     await page.locator('#pin').click();
     assert.equal(await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isAlwaysOnTop()), !pinBefore);
     assert.deepEqual(faults, []);
-    console.log('PASS: native launch, sandbox, US/HK selection persistence, failed/older source timestamps, collapse/expand/undock, pin.');
+    console.log('PASS: native launch, dark/light/system themes and persistence, sandbox, US/HK selection persistence, failed/older source timestamps, collapse/expand/undock, pin.');
   } finally { await application.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

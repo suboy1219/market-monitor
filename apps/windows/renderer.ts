@@ -2,22 +2,37 @@ import { INDEX_CATALOG, buildManagedIndexRows, buildStockRows, normalizeIndexWat
 declare global { interface Window { widget: { action: (action: string, value?: unknown) => Promise<any>; quotes: (kind: string, symbols?: string[]) => Promise<any>; onState: (callback: (state: any) => void) => void; onRefresh: (callback: () => void) => void } } }
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const KEY = 'market-monitor:windows:v1';
+type ThemeMode = 'dark' | 'light' | 'system';
+let themeMode: ThemeMode = 'dark';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 let indices = normalizeIndexWatchlist(undefined), symbols: string[] = [], quotes: QuoteMap = {}, stocks: StockQuoteMap = {};
 let tab = 'indices', loading = false, nextRefresh = Date.now(), pinned = true;
 let errors: Record<string, string> = {}, storageError = '';
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (saved) {
+    themeMode = saved.themeMode === 'light' || saved.themeMode === 'system' ? saved.themeMode : 'dark';
     indices = normalizeIndexWatchlist(saved.indices); symbols = normalizeStockWatchlist(saved.symbols);
     quotes = mergeQuotes({}, parseSnapshot({ ok: true, quotes: saved.quotes || [] }).quotes);
     stocks = mergeStockQuotes({}, parseStockSnapshot({ ok: true, quotes: saved.stocks || [] }, symbols).quotes, symbols);
   }
 } catch { storageError = '本地设置未能恢复，请重新选择标的。'; }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ indices, symbols, quotes: Object.values(quotes), stocks: Object.values(stocks) })); storageError = ''; }
+  try { localStorage.setItem(KEY, JSON.stringify({ indices, symbols, themeMode, quotes: Object.values(quotes), stocks: Object.values(stocks) })); storageError = ''; }
   catch { storageError = '本地保存失败，关闭后可能无法恢复设置。'; }
 }
 function element(tag: string, className: string, text = '') { const node = document.createElement(tag); node.className = className; node.textContent = text; return node; }
+function applyTheme() {
+  document.documentElement.dataset.theme = themeMode === 'system' ? (systemTheme.matches ? 'dark' : 'light') : themeMode;
+  $<HTMLSelectElement>('theme').value = themeMode;
+}
+applyTheme();
+systemTheme.addEventListener('change', applyTheme);
+$<HTMLSelectElement>('theme').onchange = () => {
+  const value = $<HTMLSelectElement>('theme').value;
+  themeMode = value === 'light' || value === 'system' ? value : 'dark';
+  applyTheme(); save(); renderRows();
+};
 function renderRows() {
   const rows = tab === 'indices' ? buildManagedIndexRows(quotes, indices.map(item => item.key), indices) : buildStockRows(stocks, symbols);
   $('list-label').textContent = `监控标的 · ${rows.length.toString().padStart(2, '0')}`;

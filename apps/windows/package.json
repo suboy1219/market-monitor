@@ -1,6 +1,6 @@
 {
   "name": "market-monitor-windows",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Market Monitor desktop widget",
   "author": "Market Monitor",
   "private": true,
