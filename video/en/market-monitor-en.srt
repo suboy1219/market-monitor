@@ -1,0 +1,27 @@
+1
+00:00:00,000 --> 00:00:09,160
+Follow market indicators, US stocks, and Hong Kong stocks. Market Monitor brings your watchlists into one view.
+
+2
+00:00:09,160 --> 00:00:19,150
+Manage indicators and stocks separately. Add symbols, change their order, and keep US dollar and Hong Kong dollar quotes distinct.
+
+3
+00:00:19,150 --> 00:00:28,710
+Explore historical charts and daily records. These screens use the actual local browser preview with clearly labeled demo data.
+
+4
+00:00:28,710 --> 00:00:37,170
+Choose dark, light, or system appearance. Each client saves its own watchlists and preferences locally.
+
+5
+00:00:37,170 --> 00:00:47,930
+Nasdaq futures are distinct from the spot index. Treasuries show yields. Failed requests preserve the original quote timestamps.
+
+6
+00:00:47,930 --> 00:00:59,990
+Download Android, Windows, or the VS Code extension. Harmony OS, WeChat, and the browser are source previews. Features vary by platform.
+
+7
+00:00:59,990 --> 00:01:08,580
+Find downloads and source on GitHub. For VS Code, search Market Monitor in the extension Marketplace.

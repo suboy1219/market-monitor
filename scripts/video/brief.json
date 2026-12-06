@@ -1,0 +1,26 @@
+{
+  "zh": {
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "scenes": [
+      {"tag":"01 / 随手查看", "title":["把关注的行情", "放在眼前"], "hint":"市场指标 · 美股 · 港股", "shot":"indices", "speech":"看指数，也看美股和港股。Market Monitor，把关注的市场放在同一个界面。"},
+      {"tag":"02 / 自选管理", "title":["你的自选", "你来安排"], "hint":"添加 · 排序 · 别名", "shot":"stocks", "speech":"分别管理指数和个股，添加自选、调整顺序，保留美股和港股各自的币种。"},
+      {"tag":"03 / 历史走势", "title":["从一个报价", "看到一段走势"], "hint":"历史曲线 · 逐日记录", "shot":"history", "speech":"不只看当前报价，还能查看历史曲线和逐日记录。这里展示的是浏览器演示数据。"},
+      {"tag":"04 / 外观与偏好", "title":["换个主题", "按你的习惯来"], "hint":"暗色 · 亮色 · 跟随系统", "shot":"light", "speech":"暗色、亮色、跟随系统，按习惯选择。自选和设置各自在本机保存。"},
+      {"tag":"05 / 数据口径", "title":["是什么标的", "就用什么口径"], "hint":"标的身份 · 单位 · 源时间", "kind":"identity", "speech":"纳指期货不等于现货指数，美债显示收益率。请求失败，也保留报价原来的时间。"},
+      {"tag":"06 / 选择平台", "title":["手机到桌面", "选择适合你的端"], "hint":"各端功能有所不同 · 配置分别保存", "kind":"platforms", "speech":"安卓、Windows 和 VS Code 可下载安装。鸿蒙、微信小程序和浏览器提供源码预览，功能因平台而异。"},
+      {"tag":"07 / 开始使用", "title":["Market Monitor", "市场监控"], "hint":"从 GitHub 选择你的平台", "kind":"cta", "speech":"打开 GitHub，按平台下载，或者在 VS Code 扩展商店搜索 Market Monitor。"}
+    ]
+  },
+  "en": {
+    "voice": "en-US-AriaNeural",
+    "scenes": [
+      {"tag":"01 / AT A GLANCE", "title":["Your markets.", "Within reach."], "hint":"Indicators · US stocks · HK stocks", "shot":"indices", "speech":"Follow market indicators, US stocks, and Hong Kong stocks. Market Monitor brings your watchlists into one view."},
+      {"tag":"02 / YOUR WATCHLIST", "title":["Your watchlist.", "Your order."], "hint":"Add · Reorder · Rename", "shot":"stocks", "speech":"Manage indicators and stocks separately. Add symbols, change their order, and keep US dollar and Hong Kong dollar quotes distinct."},
+      {"tag":"03 / LOOK BACK", "title":["Beyond", "a single quote."], "hint":"Historical charts · Daily records", "shot":"history", "speech":"Explore historical charts and daily records. These screens use the actual local browser preview with clearly labeled demo data."},
+      {"tag":"04 / MAKE IT YOURS", "title":["A theme for", "your routine."], "hint":"Dark · Light · Follow system", "shot":"light", "speech":"Choose dark, light, or system appearance. Each client saves its own watchlists and preferences locally."},
+      {"tag":"05 / DATA THAT MEANS IT", "title":["Right instrument.", "Right units."], "hint":"Identity · Units · Source timestamps", "kind":"identity", "speech":"Nasdaq futures are distinct from the spot index. Treasuries show yields. Failed requests preserve the original quote timestamps."},
+      {"tag":"06 / CHOOSE A PLATFORM", "title":["From phone", "to desktop."], "hint":"Features vary · Settings stay per client", "kind":"platforms", "speech":"Download Android, Windows, or the VS Code extension. Harmony OS, WeChat, and the browser are source previews. Features vary by platform."},
+      {"tag":"07 / GET STARTED", "title":["Market", "Monitor."], "hint":"Pick your platform on GitHub", "kind":"cta", "speech":"Find downloads and source on GitHub. For VS Code, search Market Monitor in the extension Marketplace."}
+    ]
+  }
+}
