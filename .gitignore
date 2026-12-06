@@ -15,6 +15,7 @@ output/
 local.properties
 keystore.properties
 .gradle/
+.kotlin/
 .idea/
 .cxx/
 project.private.config.json

@@ -10,12 +10,12 @@ Platforms have independent versions and releases. Choose the asset for your plat
 
 | Platform | Version / release | Distribution and requirements |
 | --- | --- | --- |
-| Android | [0.1.15](https://github.com/suboy1219/market-monitor/releases/tag/android-v0.1.15) | Signed ARM64 APK, Android 7.0+; history, price alerts and home screen widgets |
+| Android | [0.1.16](https://github.com/suboy1219/market-monitor/releases/tag/android-v0.1.16) | Signed ARM64 APK, Android 7.0+; history, price alerts and home screen widgets |
 | Windows | [0.1.1 preview](https://github.com/suboy1219/market-monitor/releases/tag/windows-v0.1.1) | Portable x64 EXE; pinning, tray, edge collapse and three themes; unsigned |
-| VS Code | [0.2.1](https://github.com/suboy1219/market-monitor/releases/tag/vscode-v0.2.1) · [Marketplace](https://marketplace.visualstudio.com/items?itemName=hkle.market-monitor-vscode) | VSIX for VS Code 1.95+ on Windows / macOS / Linux desktop |
+| VS Code | [0.2.2](https://github.com/suboy1219/market-monitor/releases/tag/vscode-v0.2.2) · [Marketplace](https://marketplace.visualstudio.com/items?itemName=hkle.market-monitor-vscode) | VSIX for VS Code 1.95+ on Windows / macOS / Linux desktop |
 | HarmonyOS NEXT | [0.1.0 source preview](https://github.com/suboy1219/market-monitor/releases/tag/harmony-v0.1.0-preview) | ArkTS / ArkUI project; requires DevEco Studio and your own signing; no generally installable HAP |
 | WeChat Mini Program | [0.1.0 source preview](https://github.com/suboy1219/market-monitor/releases/tag/wechat-v0.1.0-preview) | Developer Tools project; requires your AppID, HTTPS market API and approved request domains; not listed in WeChat |
-| Browser | [0.1.0 source preview](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.0-preview) | Local development preview; Node.js 22+; labeled demo data by default; no hosted public site |
+| Browser | [0.1.1 source preview](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.1-preview) | Local development preview; Node.js 22+; labeled demo data by default; no hosted public site |
 
 Binary and source assets include `SHA256SUMS.txt`. Source previews retain the full repository layout and shared dependency sources so you can follow the platform instructions below.
 
@@ -25,11 +25,12 @@ Binary and source assets include `SHA256SUMS.txt`. Source previews retain the fu
 - Manual and scheduled refreshes with data sources, original timestamps and stale indicators. Failures and older responses retain existing quotes and source times.
 - Android, Windows, VS Code and HarmonyOS display refresh countdowns and wait 60 seconds after each request cycle. This does not imply that upstream data changes every second.
 - Android, VS Code and browser previews provide historical charts, daily records and history caches. Android and VS Code support local target price alerts.
+- In Android, VS Code and browser previews, **设置 → 版本与帮助** (Settings → Version and help) shows the installed version and checks GitHub stable releases the first time settings opens in a session. Manual checks are also available. Updates are compared within each platform and link to the matching release; Help opens the GitHub project. Failed checks show an error rather than reporting that the app is current.
 - Settings are stored separately on each client without automatic cross-device sync. Features vary by platform. Interfaces currently use primarily Chinese labels.
 
 ## Android
 
-Download `market-monitor-0.1.15-arm64-release.apk`. The package ID is `com.marketmonitor`, with Android 7.0 or later required. Scripts are bundled, so Metro and a market service on your computer are unnecessary. Updates signed with the same release certificate retain local data.
+Download `market-monitor-0.1.16-arm64-release.apk`. The package ID is `com.marketmonitor`, with Android 7.0 or later required. Scripts are bundled, so Metro and a market service on your computer are unnecessary. Updates signed with the same release certificate retain local data.
 
 Features include indicator / stock watchlists, ordering and aliases, light / dark themes, history, compact target price dialogs and resizable home screen widgets for up to six instruments. The app and widgets show source timestamps and keep previous values when requests fail.
 
@@ -45,7 +46,7 @@ npm run start:android
 Specify the device and primary user when updating with ADB to avoid duplicate installation in cloned app profiles:
 
 ```sh
-adb -s <serial> install --user 0 -r market-monitor-0.1.15-arm64-release.apk
+adb -s <serial> install --user 0 -r market-monitor-0.1.16-arm64-release.apk
 adb -s <serial> shell pm list users
 adb -s <serial> shell pm list packages --user 0 com.marketmonitor
 ```
@@ -81,7 +82,7 @@ Features include a quote sidebar, individual status bar selections, watchlists a
 
 ```sh
 npm run package:vscode
-code --install-extension output/market-monitor-vscode-0.2.1.vsix --force
+code --install-extension output/market-monitor-vscode-0.2.2.vsix --force
 ```
 
 ## HarmonyOS NEXT

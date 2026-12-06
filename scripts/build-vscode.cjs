@@ -9,8 +9,8 @@ const webOptions = {
   define: { 'process.env.NODE_ENV': '"production"', __DEV__: 'false' },
   minify: true,
   plugins: [{ name: 'vscode-platform-adapters', setup(build) {
-    const adapters = { config: 'config.ts', marketClient: 'marketClient.ts', HomeControls: 'HomeControls.tsx' };
-    build.onResolve({ filter: /^\.\/(?:src\/)?(config|marketClient|HomeControls|PriceMonitor|priceAlerts\.native)$/ }, args => {
+    const adapters = { config: 'config.ts', marketClient: 'marketClient.ts', HomeControls: 'HomeControls.tsx', appUpdates: 'appUpdates.ts' };
+    build.onResolve({ filter: /^\.\/(?:src\/)?(config|marketClient|HomeControls|appUpdates|PriceMonitor|priceAlerts\.native)$/ }, args => {
       if (!args.importer.replaceAll('\\', '/').includes('/apps/android/')) return;
       const name = args.path.split('/').at(-1);
       if (name === 'PriceMonitor') return { path: path.join(root, 'apps/android/src/PriceMonitor.native.tsx') };

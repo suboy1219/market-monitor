@@ -1,5 +1,19 @@
 # 更新日志 · Changelog
 
+## 0.2.2
+
+### 中文
+
+- 在“设置 → 版本与帮助”中显示当前版本，首次打开设置自动检查 GitHub 正式版本，也可手动检查。
+- 按 VS Code 平台独立比较版本，发现更新后打开对应发布页；网络失败、超时及请求受限时显示提示并允许重试。
+- 新增“帮助”项目主页入口和发布记录入口；通过扩展宿主打开项目链接并检查更新。
+
+### English
+
+- Show the current version under Settings → Version and help, with an automatic GitHub stable release check on first opening and manual retry.
+- Compare VS Code versions independently and open the matching release page. Report network failures, timeouts and rate limits without incorrectly reporting that the extension is current.
+- Add GitHub project help and release history links. Keep update requests and external link handling in the extension host.
+
 ## 0.2.1
 
 ### 中文

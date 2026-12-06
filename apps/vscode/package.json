@@ -1,7 +1,7 @@
 {
   "name": "market-monitor-vscode",
   "displayName": "Market Monitor",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "市场监控：指数、美港股自选、历史走势、价格提醒与状态栏报价。Market indicators, US/HK stocks, charts, price alerts and status bar quotes.",
   "publisher": "hkle",
@@ -33,7 +33,7 @@
   "files": ["dist/extension.js", "dist/dashboard.js", "dist/sidebar.js", "media/market.svg", "media/icon.png", "README.md", "CHANGELOG.md"],
   "scripts": {
     "build": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json && node ../../scripts/build-vscode.cjs",
-    "package": "npm run build && vsce package --no-dependencies --out ../../output/market-monitor-vscode-0.2.1.vsix"
+    "package": "npm run build && vsce package --no-dependencies --out ../../output/market-monitor-vscode-0.2.2.vsix"
   },
   "dependencies": {
     "@market-monitor/core": "0.1.0",

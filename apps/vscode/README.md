@@ -1,4 +1,4 @@
-﻿# Market Monitor · 市场监控
+# Market Monitor · 市场监控
 
 [中文说明](#中文说明) · [English](#english)
 
@@ -84,10 +84,10 @@ npm test
 npm run package:vscode
 ```
 
-生成 `output/market-monitor-vscode-0.2.1.vsix`。从 VS Code 的「扩展：从 VSIX 安装」选择该文件，或执行：
+生成 `output/market-monitor-vscode-0.2.2.vsix`。从 VS Code 的「扩展：从 VSIX 安装」选择该文件，或执行：
 
 ```sh
-code --install-extension output/market-monitor-vscode-0.2.1.vsix --force
+code --install-extension output/market-monitor-vscode-0.2.2.vsix --force
 ```
 
 正式扩展标识为 `hkle.market-monitor-vscode`。早期本地包 `market-monitor-local.market-monitor-vscode` 使用独立的扩展存储，首次改装正式包时需要重新配置自选与提醒。
@@ -178,10 +178,10 @@ npm test
 npm run package:vscode
 ```
 
-This produces `output/market-monitor-vscode-0.2.1.vsix`. Use **Extensions: Install from VSIX...** in VS Code, or run:
+This produces `output/market-monitor-vscode-0.2.2.vsix`. Use **Extensions: Install from VSIX...** in VS Code, or run:
 
 ```sh
-code --install-extension output/market-monitor-vscode-0.2.1.vsix --force
+code --install-extension output/market-monitor-vscode-0.2.2.vsix --force
 ```
 
 The published extension ID is `hkle.market-monitor-vscode`. Early local packages used `market-monitor-local.market-monitor-vscode`, which has separate extension storage. When switching from that early package, configure watchlists and alerts again.

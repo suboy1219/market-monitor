@@ -10,12 +10,12 @@
 
 | 平台 | 版本 / 发布入口 | 交付内容与要求 |
 | --- | --- | --- |
-| Android | [0.1.15](https://github.com/suboy1219/market-monitor/releases/tag/android-v0.1.15) | 签名 ARM64 APK，Android 7.0+；支持历史、价格提醒与桌面组件 |
+| Android | [0.1.16](https://github.com/suboy1219/market-monitor/releases/tag/android-v0.1.16) | 签名 ARM64 APK，Android 7.0+；支持历史、价格提醒与桌面组件 |
 | Windows | [0.1.1 预览版](https://github.com/suboy1219/market-monitor/releases/tag/windows-v0.1.1) | x64 便携 EXE；置顶、托盘、贴边收起及三种主题；未做数字签名 |
-| VS Code | [0.2.1](https://github.com/suboy1219/market-monitor/releases/tag/vscode-v0.2.1) · [Marketplace](https://marketplace.visualstudio.com/items?itemName=hkle.market-monitor-vscode) | VSIX；VS Code 1.95+，Windows / macOS / Linux 桌面版 |
+| VS Code | [0.2.2](https://github.com/suboy1219/market-monitor/releases/tag/vscode-v0.2.2) · [Marketplace](https://marketplace.visualstudio.com/items?itemName=hkle.market-monitor-vscode) | VSIX；VS Code 1.95+，Windows / macOS / Linux 桌面版 |
 | HarmonyOS NEXT | [0.1.0 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/harmony-v0.1.0-preview) | ArkTS / ArkUI 工程；需 DevEco Studio 和自己的签名，未提供通用安装 HAP |
 | 微信小程序 | [0.1.0 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/wechat-v0.1.0-preview) | 开发者工具工程；需自己的 AppID、HTTPS 行情服务和合法请求域名，未上架 |
-| 浏览器 | [0.1.0 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.0-preview) | 本地开发预览；需 Node.js 22+，默认显式演示数据，未部署公共站点 |
+| 浏览器 | [0.1.1 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.1-preview) | 本地开发预览；需 Node.js 22+，默认显式演示数据，未部署公共站点 |
 
 安装包和源码附件均提供 `SHA256SUMS.txt`。源码预览附件保留完整仓库结构及共享依赖源码，按对应平台步骤运行。
 
@@ -25,11 +25,12 @@
 - 手动和定时刷新，显示报价来源、原始时间及偏旧状态；失败或较旧响应保留原报价及源时间。
 - Android、Windows、VS Code 和鸿蒙显示刷新倒计时，每轮结束后等待 60 秒再请求；界面计时不代表上游每秒更新。
 - Android、VS Code 和浏览器预览提供历史曲线、逐日记录及历史缓存；Android 和 VS Code 提供本机目标价提醒。
+- Android、VS Code 和浏览器预览的“设置 → 版本与帮助”显示当前版本；每次启动后首次打开设置自动检查 GitHub 正式版本，也可手动重试。按平台独立比较版本，发现更新后前往对应发布页；“帮助”打开项目 GitHub 主页。网络失败会明确提示，不会误报为最新版本。
 - 各端配置独立保存，暂不跨设备自动同步。功能范围按平台有所不同，界面目前主要使用中文。
 
 ## Android
 
-下载 `market-monitor-0.1.15-arm64-release.apk`。包名为 `com.marketmonitor`，最低 Android 7.0，内置应用脚本，无需 Metro 或电脑行情服务。相同发布签名可覆盖安装并保留本地数据。
+下载 `market-monitor-0.1.16-arm64-release.apk`。包名为 `com.marketmonitor`，最低 Android 7.0，内置应用脚本，无需 Metro 或电脑行情服务。相同发布签名可覆盖安装并保留本地数据。
 
 支持指数 / 个股自选、排序与别名、明暗主题、历史图表、紧凑目标价提醒弹窗，以及最多 6 个标的的可调整大小桌面组件。应用和组件显示报价源时间，失败保留原值。
 
@@ -45,7 +46,7 @@ npm run start:android
 ADB 覆盖更新应指定设备和主用户，避免分身用户重复安装：
 
 ```sh
-adb -s <serial> install --user 0 -r market-monitor-0.1.15-arm64-release.apk
+adb -s <serial> install --user 0 -r market-monitor-0.1.16-arm64-release.apk
 adb -s <serial> shell pm list users
 adb -s <serial> shell pm list packages --user 0 com.marketmonitor
 ```
@@ -81,7 +82,7 @@ code --install-extension hkle.market-monitor-vscode
 
 ```sh
 npm run package:vscode
-code --install-extension output/market-monitor-vscode-0.2.1.vsix --force
+code --install-extension output/market-monitor-vscode-0.2.2.vsix --force
 ```
 
 ## HarmonyOS NEXT

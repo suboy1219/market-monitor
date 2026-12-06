@@ -17,6 +17,7 @@ import { HomeSettings } from './src/HomeControls';
 import SortableList, { SortScrollContext } from './src/SortableList';
 import { useAutoRefresh } from './src/useAutoRefresh';
 import PriceMonitor from './src/PriceMonitor';
+import AboutSettings, { useAppUpdate } from './src/AboutSettings';
 
 const PREFS = 'market-monitor:preferences:v1', CACHE = 'market-monitor:snapshot:v1';
 function Monitor() {
@@ -35,6 +36,7 @@ function Monitor() {
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [receivedKeys, setReceivedKeys] = useState<string[] | null>(null);
   const [settings, setSettings] = useState(false);
+  const appUpdate = useAppUpdate(settings);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const systemScheme = useColorScheme();
   const scheme: ThemeScheme = themeMode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : themeMode;
@@ -125,6 +127,7 @@ function Monitor() {
       <Pressable accessibilityRole="button" disabled={!ready} onPress={() => { setTab('indices'); setEditor({ originalKey: null }); setManageError(''); }} style={s.option}><Text style={s.buttonText}>添加指数</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={() => { stocks.current?.startAdd(); setTab('stocks'); }} style={s.option}><Text style={s.buttonText}>添加个股</Text></Pressable>
     </View>
+    <AboutSettings update={appUpdate} />
   </>;
   return <ThemeContext.Provider value={c}><SortScrollContext.Provider value={sortScroll}><SafeAreaView testID="market-app" style={s.safe}>
     <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={c.bg} />

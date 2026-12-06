@@ -6,6 +6,20 @@ const esbuild = require('esbuild');
 const { fixture, settle } = require('./helpers/vscode.cjs');
 const PREFS = 'market-monitor:preferences:v1', STOCKS = 'market-monitor:stocks:preferences:v2', CACHE = 'market-monitor:snapshot:v1';
 
+test('dashboard checks VS Code releases through the host and opens only project links', async () => {
+  const app = fixture({ fetch: async url => ({ ok: true, json: async () => url.includes('api.github.com')
+    ? [{ tag_name: 'android-v99.0.0', draft: false, prerelease: false }, { tag_name: 'vscode-v0.2.2', draft: false, prerelease: false }]
+    : { ok: true, quotes: [] } }) });
+  try {
+    const result = await app.rpc('updates.check');
+    assert.equal(result.version, '0.2.2');
+    await app.rpc('project.open', { url: result.url });
+    assert.ok(app.calls.some(call => call[0] === 'openExternal' && call[1].endsWith('/vscode-v0.2.2')));
+    await assert.rejects(app.rpc('project.open', { url: 'command:workbench.action.quit' }), /无效/);
+    assert.match(app.panels[0].webview.html, /connect-src 'none'/);
+  } finally { app.dispose(); }
+});
+
 test('bundled extension migrates local selections, opens one protected App panel, persists App settings and disposes polling', async () => {
   const app = fixture({ state: new Map([['indices.watchlist', [{ key: 'vix', alias: '波动率' }, { key: 'gold', alias: '' }]], ['enabled', ['vix']], ['stocks.watchlist', ['AAPL', '0700.HK']], ['stocks.aliases', { AAPL: '苹果' }]]) });
   await settle();

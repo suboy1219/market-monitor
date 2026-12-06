@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node", "vscode"], "lib": ["ES2022", "DOM"] },
+  "compilerOptions": { "types": ["node", "vscode"], "lib": ["ES2022", "DOM"], "resolveJsonModule": true },
   "include": ["src/**/*.ts"]
 }

@@ -4,6 +4,8 @@ import { AlertRules, evaluateAlert, parseAlertPrice, validateAlertId } from './a
 import { loadHistory, loadIndices, loadStocks, MarketSource, sourceId } from './market';
 import { dashboardHtml } from './webview';
 import { sidebarHtml, SidebarState } from './sidebar';
+import { checkForUpdate, isProjectLink } from '../../android/src/releases';
+import { version } from '../package.json';
 
 const PREFS = 'market-monitor:preferences:v1', STOCKS = 'market-monitor:stocks:preferences:v2';
 const CACHE = 'market-monitor:snapshot:v1', STOCK_CACHE = 'market-monitor:stocks:snapshot:v1';
@@ -337,6 +339,17 @@ class MarketMonitor implements vscode.WebviewViewProvider {
   private async handle(id: number, method: string, params: any): Promise<unknown> {
     switch (method) {
       case 'bootstrap': return { source: sourceId(this.source) };
+      case 'updates.check': {
+        const controller = new AbortController();
+        this.requests.set(id, controller); this.controllers.add(controller);
+        try { return await checkForUpdate({ platform: 'vscode', version }, controller.signal); }
+        finally { this.requests.delete(id); this.controllers.delete(controller); }
+      }
+      case 'project.open': {
+        if (!isProjectLink(params.url)) throw new Error('无效的项目链接');
+        if (!await vscode.env.openExternal(vscode.Uri.parse(params.url))) throw new Error('无法打开浏览器');
+        return;
+      }
       case 'storage.get': if (!validKey(params.key)) throw new Error('无效的本地记录'); return this.get(params.key);
       case 'storage.multiGet': {
         if (!Array.isArray(params.keys) || params.keys.length > 50 || !params.keys.every(validKey)) throw new Error('无效的本地记录');

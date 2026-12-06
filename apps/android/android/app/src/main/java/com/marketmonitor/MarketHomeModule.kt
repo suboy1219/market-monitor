@@ -11,6 +11,7 @@ import com.facebook.react.jstasks.HeadlessJsTaskContext
 
 class MarketHomeModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
     override fun getName() = "MarketHome"
+    override fun getConstants(): Map<String, Any> = mapOf("appVersion" to BuildConfig.VERSION_NAME)
     @ReactMethod fun publish(kind: String, json: String, promise: Promise) {
         try {
             require(kind == "index" || kind == "stock")

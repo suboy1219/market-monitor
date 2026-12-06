@@ -25,7 +25,8 @@ function fixture({ state = new Map(), configuration = {}, fetch: transport } = {
   }
   const vscode = {
     ThemeIcon: class {}, ThemeColor: class {}, StatusBarAlignment: { Left: 1 }, ViewColumn: { Active: -1 },
-    Uri: { joinPath(base, ...segments) { return uri([base.path, ...segments].join('/')); } },
+    Uri: { parse: uri, joinPath(base, ...segments) { return uri([base.path, ...segments].join('/')); } },
+    env: { async openExternal(value) { calls.push(['openExternal', value.toString()]); return true; } },
     window: {
       registerWebviewViewProvider(id, value) { provider = value; return { dispose() {} }; },
       createStatusBarItem() { const bar = { show() {}, dispose() { this.disposed = true; } }; bars.push(bar); return bar; },
