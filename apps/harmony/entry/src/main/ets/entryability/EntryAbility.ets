@@ -4,11 +4,35 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { applyTheme, readTheme } from '../market/Theme';
 
 export default class EntryAbility extends UIAbility {
-  onForeground(): void { AppStorage.setOrCreate('marketForeground', true); }
-  onBackground(): void { AppStorage.setOrCreate('marketForeground', false); }
+  private mainWindow: window.Window | undefined = undefined;
+
+  onForeground(): void {
+    AppStorage.setOrCreate('marketForeground', true);
+    this.keepScreenOn(true);
+  }
+  onBackground(): void {
+    AppStorage.setOrCreate('marketForeground', false);
+    this.keepScreenOn(false);
+  }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    try { this.mainWindow = windowStage.getMainWindowSync(); }
+    catch { hilog.error(0x0000, 'MarketMonitor', 'Unable to obtain main window'); }
+    this.keepScreenOn(true);
     this.loadPage(windowStage);
+  }
+
+  onWindowStageDestroy(): void { this.mainWindow = undefined; }
+
+  private async keepScreenOn(enabled: boolean): Promise<void> {
+    const mainWindow = this.mainWindow;
+    if (!mainWindow) return;
+    try {
+      await mainWindow.setWindowKeepScreenOn(enabled);
+      hilog.info(0x0000, 'MarketMonitor', 'Window keep-screen-on: %{public}s', `${enabled}`);
+    } catch {
+      hilog.error(0x0000, 'MarketMonitor', 'Unable to keep the screen on');
+    }
   }
 
   private async loadPage(windowStage: window.WindowStage): Promise<void> {

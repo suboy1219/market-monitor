@@ -7,9 +7,9 @@ const { createPublicTransport } = require('../packages/public-market/dist');
 const source = 'native:public-https:v1';
 const now = Date.now(), ts = Math.floor((now - 600000) / 1000);
 const compiled = esbuild.buildSync({ entryPoints: ['apps/android/src/marketClient.native.ts'], bundle: true, platform: 'node', format: 'cjs', write: false }).outputFiles[0].text;
-function client(Url = URL) {
+function client(Url = URL, Clock = Date) {
   const module = { exports: {} };
-  vm.runInNewContext(compiled, { module, exports: module.exports, fetch: (...args) => global.fetch(...args), URL: Url, AbortController, setTimeout, clearTimeout, console });
+  vm.runInNewContext(compiled, { module, exports: module.exports, fetch: (...args) => global.fetch(...args), URL: Url, Date: Clock, AbortController, setTimeout, clearTimeout, console });
   return module.exports;
 }
 function chart(symbol, stock = false) {
@@ -112,6 +112,7 @@ test('native indices retain thirteen domestic instruments without overseas conne
 });
 
 test('native stocks use reachable domestic quotes with Yahoo blocked and preserve market timestamps', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-07T15:00Z') });
   const { tencentStock, spcx } = require('./fixtures/stock-feeds.cjs');
   const requests = [];
   t.mock.method(global, 'fetch', async url => {
@@ -127,6 +128,25 @@ test('native stocks use reachable domestic quotes with Yahoo blocked and preserv
   assert.equal(snapshot.quotes.find(q => q.symbol === 'SPCX').last, 137.5);
   assert.equal(snapshot.quotes.find(q => q.symbol === 'SPCX').ts, Date.parse('2026-12-01T21:00:01Z'));
   assert.equal(requests.length, 1); assert.equal(snapshot.demo, false);
+});
+
+test('native premarket uses Tencent and Sina only, sends the Referer and preserves the print time', async t => {
+  const { tencentTsla, sinaTsla, now: current } = require('./fixtures/extended-stock-feeds.cjs');
+  const requests = [];
+  t.mock.method(global, 'fetch', async (url, options) => {
+    requests.push(url);
+    if (url.includes('qt.gtimg.cn')) return new Response(tencentTsla);
+    if (url.includes('hq.sinajs.cn')) {
+      assert.equal(options.headers.Referer, 'https://finance.sina.com.cn');
+      return new Response(sinaTsla);
+    }
+    assert.fail('Native premarket must not request Yahoo');
+  });
+  class Clock extends Date { static now() { return current; } }
+  const snapshot = await client(URL, Clock).loadStockSnapshot(source, ['TSLA']);
+  assert.equal(requests.length, 2); assert.equal(snapshot.errors.length, 0);
+  assert.equal(snapshot.quotes[0].last, 376.8334); assert.equal(snapshot.quotes[0].quoteSession, 'pre');
+  assert.equal(snapshot.quotes[0].ts, Date.parse('2026-12-07T13:04Z'));
 });
 
 test('native history uses reachable NQ, raw stock and VIX sources when Yahoo is blocked', async t => {

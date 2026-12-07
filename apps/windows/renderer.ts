@@ -42,7 +42,7 @@ function renderRows() {
     const identity = element('div', 'identity');
     identity.append(element('div', 'name', row.name));
     const timestamp = quote ? new Date(quote.ts).toLocaleString('zh-CN', { hour12: false }) : '等待行情';
-    identity.append(element('div', `meta ${row.stale && quote ? 'stale' : ''}`, `${quote ? row.ageText : '暂无数据'}${row.stale && quote ? ' · 偏旧' : ''}`));
+    identity.append(element('div', `meta ${row.stale && quote ? 'stale' : ''}`, `${'quoteSessionText' in row ? `${row.quoteSessionText} · ` : ''}${quote ? row.ageText : '暂无数据'}${row.stale && quote ? ' · 偏旧' : ''}`));
     identity.title = `${row.name}\n${timestamp}\n${row.source}${'description' in row ? `\n${row.description}` : ''}`;
     const numbers = element('div', 'numbers'), price = element('div', 'price', row.priceText);
     const unit = 'currency' in row ? row.currency : row.valueUnit === '%' ? '' : row.valueUnit;
@@ -73,7 +73,7 @@ async function refresh() {
     (async () => { if (!requestedSymbols.length) { errors.stocks = ''; return; } try {
       const snapshot = parseStockSnapshot({ ok: true, ...await window.widget.quotes('stocks', requestedSymbols) }, requestedSymbols);
       stocks = mergeStockQuotes(stocks, snapshot.quotes, symbols);
-      errors.stocks = symbols.some(symbol => !snapshot.quotes.some(quote => quote.symbol === symbol)) ? '部分个股未取得新报价，保留原值及源时间' : '';
+      errors.stocks = [...snapshot.errors, ...(symbols.some(symbol => !snapshot.quotes.some(quote => quote.symbol === symbol)) ? ['部分个股未取得新报价，保留原值及源时间'] : [])].join('；');
     } catch { errors.stocks = '个股取数失败，保留原报价及源时间；请检查网络。'; } })(),
   ]);
   save(); loading = false; nextRefresh = Date.now() + 60000;

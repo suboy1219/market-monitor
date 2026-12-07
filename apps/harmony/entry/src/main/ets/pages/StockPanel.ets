@@ -15,6 +15,7 @@ export struct StockPanel {
   @State private refreshing: boolean = false;
   @State private refreshRemaining: number = 60;
   private nextRefreshAt: number = 0;
+  private sessionMinute: number = -1;
   @State private ready: boolean = false;
   @Link settings: boolean;
   @State private input: string = '';
@@ -72,6 +73,8 @@ export struct StockPanel {
     this.renderRows();
     this.refresh();
     this.timer = setInterval(() => {
+      const minute = Math.floor(Date.now() / 60000);
+      if (minute !== this.sessionMinute) { this.sessionMinute = minute; this.renderRows(); }
       if (this.nextRefreshAt === 0) return;
       this.refreshRemaining = Math.max(0, Math.ceil((this.nextRefreshAt - Date.now()) / 1000));
       if (this.refreshRemaining === 0 && !this.touching) { this.renderRows(); this.refresh(); }
@@ -178,6 +181,7 @@ export struct StockPanel {
         Column({ space: 3 }) {
           Text(row.name).fontColor($r('app.color.market_text')).fontSize(14).fontWeight(FontWeight.Medium)
           Text(`${row.symbol} · ${row.market} · ${row.unit}`).fontSize(11).fontColor($r('app.color.market_muted'))
+          Text(row.session).fontSize(11).fontColor($r('app.color.market_brand'))
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         if (this.settings) {
           Button('移除').backgroundColor($r('app.color.market_brand')).fontColor($r('app.color.market_on_brand')).fontSize(12).onClick(() => this.changeStock(row.symbol, true)).enabled(!this.busy)
@@ -191,7 +195,7 @@ export struct StockPanel {
           Text(`${row.absoluteChange} ${row.unit}`).fontSize(11).fontColor($r('app.color.market_muted'))
         }.alignItems(HorizontalAlign.End)
       }.width('100%')
-      Text(`${row.stale ? '报价偏旧 · ' : ''}${row.sourceTime}`).fontSize(11).fontColor($r('app.color.market_muted'))
+      Text(`${row.quoteSession} · ${row.stale ? '报价偏旧 · ' : ''}${row.sourceTime}`).fontSize(11).fontColor($r('app.color.market_muted'))
       if (row.source.length > 0) { Text(row.source).fontSize(11).fontColor($r('app.color.market_muted')) }
     }.width('100%').alignItems(HorizontalAlign.Start).padding(12).backgroundColor($r('app.color.market_panel')).borderRadius(12)
   }

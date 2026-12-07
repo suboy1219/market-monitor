@@ -1,8 +1,10 @@
-const { test } = require('node:test');
+const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { STOCK_CATALOG } = require('../packages/core/dist');
 const { parseTencentStocks, fetchPublicStocks } = require('../packages/public-market/dist');
 const { tencentStock, spcx } = require('./fixtures/stock-feeds.cjs');
+// These fixtures exercise regular-session batching independently of wall time.
+beforeEach(t => t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-07T15:00:00Z') }));
 
 test('manually added SPCX gets verified USD equity quotes with Yahoo blocked and retains its source time on failure', async () => {
   const core = require('../packages/core/dist');

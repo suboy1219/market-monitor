@@ -1,5 +1,5 @@
 import { buildRows, DEFAULT_INDEX_KEYS, INDEX_CATALOG, isStale, mergeQuotes, moveWatchItem, normalizeEnabled, normalizeIndexWatchlist, parseSnapshot, QuoteMap } from '@market-monitor/core';
-import { addStock, buildStockRows, MAX_STOCKS, mergeStockQuotes, normalizeStockWatchlist, parseStockSnapshot, STOCK_RECOMMENDATIONS, stockIdentity, StockQuoteMap } from '@market-monitor/core';
+import { addStock, buildStockRows, MAX_STOCKS, mergeStockQuotes, normalizeStockWatchlist, parseStockSnapshot, STOCK_RECOMMENDATIONS, stockIdentity, stockSession, StockQuoteMap } from '@market-monitor/core';
 import { assertPublicMarketUrl as assertSourceUrl, cryptoSourceHealthJson, fetchPublicIndices, fetchPublicStocks } from '@market-monitor/public-market';
 
 // Keep dynamic TS inside a generated ES module. ArkTS exchanges explicit models
@@ -122,7 +122,7 @@ export function useDualPane(width: number, height: number): boolean {
   return Number.isFinite(width) && Number.isFinite(height) && height > 0 && width >= 840 && width > height;
 }
 
-export interface StockRow extends IndexRow { symbol: string; market: string; absoluteChange: string }
+export interface StockRow extends IndexRow { symbol: string; market: string; absoluteChange: string; session: string; quoteSession: string }
 export interface StockChoice { symbol: string; name: string; market: string; enabled: boolean }
 interface StockState {
   version: 1;
@@ -147,6 +147,8 @@ export function stockRowsJson(saved: string, now = Date.now()): string {
   return JSON.stringify(buildStockRows(state.quotes, state.symbols, state.everySec, now).map(row => {
     const quote = state.quotes[row.key];
     return { key: row.key, symbol: row.symbol, market: row.market, name: row.name, price: row.priceText,
+      session: `${stockSession(row.market, now).label} · 时段参考`,
+      quoteSession: row.quoteSessionText,
       change: row.changeText, absoluteChange: row.absoluteChangeText, unit: row.currency, source: row.source,
       sourceTime: quote ? `${new Date(quote.ts + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')} UTC+8` : '暂无数据',
       stale: row.stale, tone: row.tone } satisfies StockRow;
@@ -173,13 +175,13 @@ export function moveStockInState(saved: string, source: string, target: string):
   return JSON.stringify(state);
 }
 export function stockLimit(): number { return MAX_STOCKS; }
-export async function loadStocks(saved: string, request: RequestText): Promise<string> {
+export async function loadStocks(saved: string, request: RequestText, now = Date.now()): Promise<string> {
   const state = readStockState(saved);
   const getText = (url: string, headers: Record<string, string> = {}) => {
     assertPublicMarketUrl(url);
     return request(url, JSON.stringify({ Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 MarketMonitor/0.1 HarmonyOS', ...headers }));
   };
-  const result = await fetchPublicStocks(state.symbols, { getText, getJson: async (url, headers) => JSON.parse(await getText(url, headers)) });
+  const result = await fetchPublicStocks(state.symbols, { getText, getJson: async (url, headers) => JSON.parse(await getText(url, headers)) }, now);
   if (state.symbols.length && !result.quotes.length) throw new Error('暂未取得个股行情，请稍后刷新；已有报价保留原时间。');
   return JSON.stringify({ ok: true, ...result });
 }
@@ -193,5 +195,5 @@ export function mergeStockState(saved: string, snapshotJson: string): string {
 export function missingStocks(saved: string, snapshotJson: string): string {
   const state = readStockState(saved), snapshot = parseStockSnapshot(JSON.parse(snapshotJson), state.symbols);
   const missing = state.symbols.filter(symbol => !snapshot.quotes.some(quote => quote.symbol === symbol));
-  return missing.length ? `本次未取得：${missing.join('、')}；已有报价保留原时间。` : '';
+  return [...snapshot.errors, ...(missing.length ? [`本次未取得：${missing.join('、')}；已有报价保留原时间。`] : [])].join('；');
 }

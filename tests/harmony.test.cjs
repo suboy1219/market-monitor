@@ -15,6 +15,42 @@ const market = moduleValue.exports;
 const initial = () => market.restoreIndexState('');
 const snapshot = (last = 20000, stamp = feeds.chinaTs) => JSON.stringify({ ok: true, quotes: [{ key: 'ndx', last, ts: stamp, change: 100, changePct: 0.5, source: 'NQ futures' }] });
 
+test('Harmony domestic premarket survives save/restore with Yahoo unavailable and warns on missing extended prints', async () => {
+  const { sinaTsla, tencentTsla, now } = require('./fixtures/extended-stock-feeds.cjs');
+  let state = market.addStockToState('', 'TSLA');
+  const requests = [];
+  const snapshot = await market.loadStocks(state, async url => {
+    requests.push(url);
+    if (url.includes('qt.gtimg.cn')) return tencentTsla;
+    if (url.includes('hq.sinajs.cn')) return sinaTsla;
+    assert.fail('Harmony domestic quotes must not depend on Yahoo or a VPN');
+  }, now);
+  assert.equal(requests.length, 2);
+  state = market.restoreStockState(market.mergeStockState(state, snapshot));
+  const [row] = JSON.parse(market.stockRowsJson(state, now));
+  assert.equal(row.price, '376.83'); assert.equal(row.quoteSession, '盘前报价');
+  assert.equal(row.sourceTime, '2026-12-07 21:04:00 UTC+8');
+  const outage = JSON.stringify({ ok: true, quotes: JSON.parse(snapshot).quotes.map(quote => ({ ...quote, last: 410.65, ts: Date.parse('2026-12-04T21:00:01Z'), quoteSession: 'regular' })), errors: ['TSLA 暂未取得盘前报价'] });
+  assert.match(market.missingStocks(state, outage), /暂未取得盘前报价/);
+  const retained = market.restoreStockState(market.mergeStockState(state, outage));
+  assert.equal(JSON.parse(market.stockRowsJson(retained, now))[0].quoteSession, '盘前报价');
+  assert.equal(JSON.parse(retained).quotes['US:TSLA'].ts, Date.parse('2026-12-07T13:04Z'));
+});
+
+test('Harmony separates current scheduled phase from the cached regular-session quote', () => {
+  let state = market.addStockToState('', 'NVDA');
+  const ts = Date.parse('2026-12-04T16:00:00-05:00');
+  state = market.mergeStockState(state, JSON.stringify({ ok: true, quotes: [{ key: 'US:NVDA', symbol: 'NVDA', market: 'US', currency: 'USD', name: 'NVIDIA', last: 150, ts, source: 'Yahoo NMS · 常规交易时段' }] }));
+  const night = JSON.parse(market.stockRowsJson(state, Date.parse('2026-12-06T21:30:00-05:00')))[0];
+  const regular = JSON.parse(market.stockRowsJson(state, Date.parse('2026-12-07T10:00:00-05:00')))[0];
+  assert.equal(night.session, '夜盘 · 时段参考');
+  assert.equal(regular.session, '盘中 · 时段参考');
+  assert.equal(night.quoteSession, '常规时段报价');
+  assert.equal(night.price, regular.price);
+  assert.equal(night.sourceTime, regular.sourceTime);
+  assert.equal(night.stale, true);
+});
+
 test('Harmony sorting and a pending refresh commit against the latest saved state in either completion order', async () => {
   for (const refreshFirst of [true, false]) {
     const writer = new market.SavedMarketState(initial());
@@ -128,7 +164,7 @@ test('Harmony manually added stocks outside the recommendations load and restore
     if (url === 'https://qt.gtimg.cn/q=usSPCX') return spcx;
     throw Error('Yahoo blocked');
   });
-  assert.deepEqual(requests, ['https://qt.gtimg.cn/q=usSPCX']);
+  assert.equal(requests[0], 'https://qt.gtimg.cn/q=usSPCX');
   const saved = market.restoreStockState(market.mergeStockState(state, snapshot));
   const [row] = JSON.parse(market.stockRowsJson(saved));
   assert.equal(row.symbol, 'SPCX'); assert.equal(row.name, 'SpaceX'); assert.equal(row.price, '137.50'); assert.equal(row.unit, 'USD');

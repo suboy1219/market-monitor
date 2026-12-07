@@ -102,7 +102,8 @@ test('stock merges retain source times through outages, reject older data and dr
   assert.equal(rows[0].changeText, '+1.00%');
 });
 
-test('Yahoo adapter uses US equities and regular-session timestamp, never post-market or wrong-currency prices', async () => {
+test('Yahoo adapter rejects untimed extended prices and wrong equity identities', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-07T15:00Z') });
   const ts = Math.floor(Date.now() / 1000) - 3600;
   const meta = { symbol: 'AAPL', currency: 'USD', instrumentType: 'EQUITY', exchangeName: 'NMS',
     regularMarketPrice: 200, chartPreviousClose: 198, regularMarketTime: ts, postMarketPrice: 250, shortName: 'Apple' };

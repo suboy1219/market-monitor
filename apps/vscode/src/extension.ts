@@ -288,7 +288,7 @@ class MarketMonitor implements vscode.WebviewViewProvider {
         timestamp: snapshot.quotes.find(quote => quote.key === row.key)?.ts, description: row.description,
       }));
       state.stocks = buildStockRows(mergeStockQuotes({}, stocks.quotes, prefs.symbols), prefs.symbols, stocks.everySec, Date.now(), prefs.aliases).map(row => ({
-        id: `stock:${row.symbol}`, statusBar: selected.has(`stock:${row.symbol}`), name: row.name, detail: `${row.symbol} · ${row.market === 'HK' ? '港股' : '美股'}`,
+        id: `stock:${row.symbol}`, statusBar: selected.has(`stock:${row.symbol}`), name: row.name, detail: `${row.symbol} · ${row.market === 'HK' ? '港股' : '美股'} · ${row.quoteSessionText}`,
         price: row.priceText, unit: row.currency, change: row.changeText, tone: row.tone as 'up' | 'down' | 'flat',
         age: row.ageText, stale: row.stale, source: row.source, timestamp: stocks.quotes.find(quote => quote.symbol === row.symbol)?.ts,
         description: `${row.canonicalName} · ${row.symbol} · ${row.currency}`,

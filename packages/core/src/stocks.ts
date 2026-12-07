@@ -35,6 +35,7 @@ export interface StockQuote extends IndexQuote {
   name: string;
   market: StockMarket;
   currency: 'USD' | 'HKD';
+  quoteSession?: 'regular' | 'pre' | 'post';
 }
 export type StockQuoteMap = Record<string, StockQuote>;
 export interface StockSnapshot { schemaVersion: 1; quotes: StockQuote[]; everySec: number; demo: boolean; errors: string[] }
@@ -78,11 +79,14 @@ export function parseStockSnapshot(raw: unknown, symbols: readonly string[], now
     if (identity.symbol !== row.symbol || row.key !== identity.key || row.market !== identity.market || row.currency !== identity.currency) continue;
     if (typeof row.last !== 'number' || !Number.isFinite(row.last) || row.last <= 0) continue;
     if (typeof row.ts !== 'number' || !Number.isFinite(row.ts) || row.ts <= 0 || row.ts > now + 60_000) continue;
+    if (row.quoteSession !== undefined && !['regular', 'pre', 'post'].includes(row.quoteSession)) continue;
+    if (identity.market === 'HK' && row.quoteSession && row.quoteSession !== 'regular') continue;
     const numeric = (n: unknown) => typeof n === 'number' && Number.isFinite(n) ? n : null;
     seen.add(row.symbol);
     quotes.push({ key: row.key, symbol: row.symbol, name: typeof row.name === 'string' ? row.name.slice(0, 100) : row.symbol,
       market: identity.market, currency: identity.currency, last: row.last, ts: row.ts, change: numeric(row.change), changePct: numeric(row.changePct),
-      source: typeof row.source === 'string' ? row.source.slice(0, 120) : 'market-api' });
+      source: typeof row.source === 'string' ? row.source.slice(0, 120) : 'market-api',
+      ...(row.quoteSession ? { quoteSession: row.quoteSession } : {}) });
   }
   const every = data.everySec;
   return { schemaVersion: 1, quotes, demo: data.demo === true,
@@ -109,6 +113,7 @@ export function buildStockRows(quotes: StockQuoteMap, symbols: readonly string[]
     return { key, symbol, market, name: aliases[symbol] || quote?.name || presetName, canonicalName: quote?.name || presetName, currency, priceText: formatPrice(quote?.last, format),
       changeText: formatChange(quote?.changePct, format), absoluteChangeText: quote?.change == null ? '—' : `${quote.change >= 0 ? '+' : ''}${quote.change.toFixed(decimals)}`,
       ageText: formatAge(quote?.ts, now), stale: isStale(quote, now, everySec), source: quote?.source || '',
+      quoteSessionText: !quote ? '暂无报价' : quote.quoteSession === 'pre' ? '盘前报价' : quote.quoteSession === 'post' ? '盘后报价' : '常规时段报价',
       tone: quote?.changePct == null || quote.changePct === 0 ? 'flat' : quote.changePct > 0 ? 'up' : 'down' };
   });
 }
