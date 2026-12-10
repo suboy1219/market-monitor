@@ -25,6 +25,7 @@ Binary and source assets include `SHA256SUMS.txt`. Source previews retain the fu
 - Manual and scheduled refreshes with data sources, original timestamps and stale indicators. Failures and older responses retain existing quotes and source times.
 - Android, Windows, VS Code and HarmonyOS display refresh countdowns and wait 60 seconds after each request cycle. This does not imply that upstream data changes every second.
 - Android, VS Code and browser previews provide historical charts, daily records and history caches. Android and VS Code support local target price alerts.
+- US and Hong Kong stocks show pre-market / regular / after-hours / overnight / closed session references. Each quote is labelled as pre-market, after-hours or regular-session, and extended-hours moves use the latest regular close as the baseline. If extended-hours data is unavailable, the regular quote is kept with an explicit notice instead of treating the response time as the quote time.
 - In Android, VS Code and browser previews, **设置 → 版本与帮助** (Settings → Version and help) shows the installed version and checks GitHub stable releases the first time settings opens in a session. Manual checks are also available. Updates are compared within each platform and link to the matching release; Help opens the GitHub project. Failed checks show an error rather than reporting that the app is current.
 - Settings are stored separately on each client without automatic cross-device sync. Features vary by platform. Interfaces currently use primarily Chinese labels.
 
@@ -87,7 +88,7 @@ code --install-extension output/market-monitor-vscode-0.2.2.vsix --force
 
 ## HarmonyOS NEXT
 
-A native ArkTS / ArkUI / Stage project configured for a minimum and target SDK of HarmonyOS 5.0.0 (API 12). It supports indicators and US / Hong Kong stocks, long-press ordering, light / dark themes, local persistence, public HTTPS sources and countdowns. Wide landscape windows use two columns; narrow windows use tabs. Requests and timers stop in the background. History, home screen cards and notifications are not yet available.
+A native ArkTS / ArkUI / Stage project configured for a minimum and target SDK of HarmonyOS 5.0.0 (API 12). It supports indicators and US / Hong Kong stocks, long-press ordering, light / dark themes, local persistence, public HTTPS sources and countdowns. Wide landscape windows use two columns; narrow windows use tabs. The window stays awake while the app is in the foreground, then releases the screen-on setting and stops requests and timers in the background. History, home screen cards and notifications are not yet available.
 
 Development builds have been tested on a MatePad. API 12 device compatibility and other device configurations still require verification. The release provides source rather than a debug package signed for specific development devices.
 
