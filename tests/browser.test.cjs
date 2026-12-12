@@ -12,7 +12,7 @@ test('browser preview serves the shared app and same-origin demo API without exp
   const base = `http://127.0.0.1:${app.server.address().port}`;
   const page = await fetch(base);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /<script src="\/app.js"/);
+  assert.match(await page.text(), /<script src="\.\/app.js"/);
   const bundle = await fetch(`${base}/app.js`);
   assert.equal(bundle.status, 200);
   assert.match(bundle.headers.get('content-type'), /javascript/);

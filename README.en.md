@@ -15,7 +15,7 @@ Platforms have independent versions and releases. Choose the asset for your plat
 | VS Code | [0.2.2](https://github.com/suboy1219/market-monitor/releases/tag/vscode-v0.2.2) · [Marketplace](https://marketplace.visualstudio.com/items?itemName=hkle.market-monitor-vscode) | VSIX for VS Code 1.95+ on Windows / macOS / Linux desktop |
 | HarmonyOS NEXT | [0.1.0 source preview](https://github.com/suboy1219/market-monitor/releases/tag/harmony-v0.1.0-preview) | ArkTS / ArkUI project; requires DevEco Studio and your own signing; no generally installable HAP |
 | WeChat Mini Program | [0.1.0 source preview](https://github.com/suboy1219/market-monitor/releases/tag/wechat-v0.1.0-preview) | Developer Tools project; requires your AppID, HTTPS market API and approved request domains; not listed in WeChat |
-| Browser | [0.1.1 source preview](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.1-preview) | Local development preview; Node.js 22+; labeled demo data by default; no hosted public site |
+| Browser | [Live web app](https://s1219.cn/market/) · [0.1.1 source preview](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.1-preview) | Live public market data; supports adding to the iPhone Home Screen. Local preview requires Node.js 22+ and uses labeled demo data by default |
 
 Binary and source assets include `SHA256SUMS.txt`. Source previews retain the full repository layout and shared dependency sources so you can follow the platform instructions below.
 
@@ -111,6 +111,12 @@ Import `apps/wechat` into WeChat Developer Tools. `touristappid` is for project 
 Features include indicator / US / Hong Kong stock watchlists, local persistence, manual refresh, pull-to-refresh and foreground polling. The WeChat catalog offers 14 indicators with eight defaults, excluding BTC, crypto sentiment, USDT and USDC, including related legacy caches. It uses Market API through `wx.request`. A GitHub source release is not a published WeChat Mini Program.
 
 ## Browser preview
+
+Use the live app at [https://s1219.cn/market/](https://s1219.cn/market/). On iPhone, open it in Safari and choose Share → Add to Home Screen. This site uses a separate domain and static directory from CPG; same-origin API requests are forwarded to an independent public market service, with no access to CPG trading or account endpoints.
+
+On an existing Linux/Nginx server, deploy the five market app assets and a domain landing page, and proxy only the standalone public market API. No server-side Node.js installation is needed. The domain root `s1219.cn/` is an application directory; the market app, assets and API live under `/market/`, leaving other paths available for future apps. See the [isolated static-site deployment guide](deploy/static-site/README.md) for the configuration, access restrictions and checks that existing CPG sites remain unchanged.
+
+For online access from an iPhone or another device, deploy the web app and public market API together on Cloudflare Workers Free, then add the URL to the iPhone Home Screen from Safari. No Apple Developer membership is needed. See the [Cloudflare deployment guide](apps/cloudflare/README.md) for setup, validation and limitations; the live URL is assigned by your own deployment.
 
 ```sh
 npm run start:browser

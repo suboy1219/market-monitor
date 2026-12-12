@@ -15,7 +15,7 @@
 | VS Code | [0.2.2](https://github.com/suboy1219/market-monitor/releases/tag/vscode-v0.2.2) · [Marketplace](https://marketplace.visualstudio.com/items?itemName=hkle.market-monitor-vscode) | VSIX；VS Code 1.95+，Windows / macOS / Linux 桌面版 |
 | HarmonyOS NEXT | [0.1.0 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/harmony-v0.1.0-preview) | ArkTS / ArkUI 工程；需 DevEco Studio 和自己的签名，未提供通用安装 HAP |
 | 微信小程序 | [0.1.0 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/wechat-v0.1.0-preview) | 开发者工具工程；需自己的 AppID、HTTPS 行情服务和合法请求域名，未上架 |
-| 浏览器 | [0.1.1 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.1-preview) | 本地开发预览；需 Node.js 22+，默认显式演示数据，未部署公共站点 |
+| 浏览器 | [在线网页版](https://s1219.cn/market/) · [0.1.1 源码预览版](https://github.com/suboy1219/market-monitor/releases/tag/browser-v0.1.1-preview) | 线上提供公开真实行情，可添加到 iPhone 主屏幕；本地预览需 Node.js 22+，默认显式演示数据 |
 
 安装包和源码附件均提供 `SHA256SUMS.txt`。源码预览附件保留完整仓库结构及共享依赖源码，按对应平台步骤运行。
 
@@ -111,6 +111,12 @@ npm run dev:api
 支持指数与美港股自选、本地保存、手动 / 下拉 / 前台定时刷新。微信提供 14 项指标、默认 8 项，排除 BTC、加密情绪、USDT 和 USDC，并过滤相关旧缓存。通过 `wx.request` 使用 Market API；GitHub 源码 release 不等于已发布的小程序。
 
 ## 浏览器预览
+
+在线使用：[https://s1219.cn/market/](https://s1219.cn/market/)。iPhone 用 Safari 打开后选择“分享 → 添加到主屏幕”。网页与 CPG 使用不同域名和静态目录；行情 API 经本域名转发到独立公开行情服务，不接入 CPG 的交易或账户接口。
+
+已有 Linux/Nginx 服务器时，可以部署行情的五个生产静态文件和域名入口页，通过专用域名转发到独立公开行情 API；服务器不需要安装 Node.js，且部署脚本不修改既有站点。`s1219.cn/` 保留为应用入口，行情页面、资源和接口均位于 `/market/` 下，方便以后添加其他应用路径。独立目录、访问限制、CPG 回归检查和发布流程见 [独立静态站点说明](deploy/static-site/README.md)。
+
+需要在 iPhone 或其他设备在线访问时，可将网页与公开行情 API 一起部署到 Cloudflare Workers 免费套餐，再用 Safari 添加到主屏幕。无需 Apple 开发者会员；生产构建、授权、部署及限制见 [Cloudflare 网页版说明](apps/cloudflare/README.md)。当前仓库提供部署配置，实际在线地址以自己账号的部署结果为准。
 
 ```sh
 npm run start:browser

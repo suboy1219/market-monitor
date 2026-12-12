@@ -14,8 +14,13 @@
   "scripts": {
     "build": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run build -w @market-monitor/api && npm run build -w apps/vscode && node scripts/sync-wechat.cjs && npm run build:browser",
     "build:browser": "node scripts/build-browser.cjs",
+    "build:static-site": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && node scripts/build-static-site.cjs",
     "start:browser": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run build -w @market-monitor/api && node scripts/preview-browser.cjs",
-    "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs && npm run check:harmony && npm run check:windows",
+    "check": "npm run build && npm run typecheck -w @market-monitor/android && node scripts/check-wechat.cjs && npm run check:harmony && npm run check:windows && npm run check:cloudflare",
+    "build:cloudflare": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && node scripts/build-cloudflare.cjs",
+    "check:cloudflare": "tsc -p apps/cloudflare/tsconfig.json && npm run build:cloudflare && wrangler deploy --dry-run --outdir output/cloudflare/worker",
+    "dev:cloudflare": "wrangler dev",
+    "deploy:cloudflare": "wrangler deploy",
     "prepare:harmony": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && tsc -p apps/harmony/tsconfig.bridge.json && node scripts/prepare-harmony.cjs",
     "check:harmony": "npm run prepare:harmony && node scripts/check-harmony.cjs",
     "check:android": "npm run build -w @market-monitor/core && npm run build -w @market-monitor/public-market && npm run bundle:check -w @market-monitor/android",
@@ -34,6 +39,7 @@
     "package:windows": "npm run check:windows && node scripts/package-windows.cjs"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261210.1",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.0.0",
     "@types/react-dom": "^19.2.0",
@@ -42,6 +48,7 @@
     "esbuild": "^0.25.0",
     "react-dom": "^19.2.0",
     "react-native-web": "^0.21.2",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "wrangler": "4.173.1"
   }
 }

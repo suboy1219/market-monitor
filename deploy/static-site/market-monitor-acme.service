@@ -1,0 +1,28 @@
+[Unit]
+Description=Renew only the standalone s1219.cn certificate
+ConditionPathExists=/etc/market-monitor-acme/renewal/s1219.cn.conf
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -S /var/www/market-monitor/tools/certbot-isolated.py renew --cert-name s1219.cn --config-dir /etc/market-monitor-acme --work-dir /var/lib/market-monitor-acme --logs-dir /var/log/market-monitor-acme --non-interactive --deploy-hook /var/www/market-monitor/tools/reload-nginx.sh
+TimeoutStartSec=180
+Nice=19
+CPUQuota=20%
+MemoryMax=192M
+TasksMax=16
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/market-monitor-acme /var/lib/market-monitor-acme /var/log/market-monitor-acme /var/www/market-monitor/acme
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes

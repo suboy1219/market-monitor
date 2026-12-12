@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily certificate check for s1219.cn only
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=4h
+Persistent=true
+Unit=market-monitor-acme.service
+
+[Install]
+WantedBy=timers.target

@@ -4,11 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1118" />
-    <title>市场监控 · App 预览</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="市场监控" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>市场监控 · Market Monitor</title>
     <style>
       html, body { margin: 0; height: 100%; background: #e7edf3; }
       body { display: flex; justify-content: center; font-family: system-ui, sans-serif; }
-      #root { display: flex; flex: 1; max-width: 480px; height: 100%; background: #f4f7fa; }
+      #root { display: flex; flex: 1; max-width: 480px; height: 100%; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: #f4f7fa; }
       @media (prefers-color-scheme: dark) {
         html, body { background: #080d13; }
         #root { background: #0b1118; }
@@ -17,6 +23,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script src="/app.js" defer></script>
+    <script src="./app.js" defer></script>
   </body>
 </html>

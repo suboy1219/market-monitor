@@ -1,0 +1,61 @@
+# Market Monitor only. Existing CPG virtual hosts and services are not edited.
+limit_req_zone $binary_remote_addr zone=market_monitor_api:1m rate=1r/s;
+limit_conn_zone $binary_remote_addr zone=market_monitor_connections:1m;
+
+server {
+    listen 80;
+    server_name s1219.cn;
+    access_log /var/log/nginx/market-monitor-access.log;
+    error_log /var/log/nginx/market-monitor-error.log warn;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/market-monitor/acme;
+        default_type text/plain;
+    }
+    location / { return 301 https://s1219.cn$request_uri; }
+}
+
+server {
+    # Preserve the host's loopback:443 trading tunnel; use the same interface as nginx.
+    listen __BIND_IP__:443 ssl;
+    server_name s1219.cn;
+    ssl_certificate /etc/market-monitor-acme/live/s1219.cn/fullchain.pem;
+    ssl_certificate_key /etc/market-monitor-acme/live/s1219.cn/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    root /var/www/market-monitor/current;
+    server_tokens off;
+    client_max_body_size 1k;
+    client_body_timeout 5s;
+    client_header_timeout 10s;
+    keepalive_timeout 15s;
+    limit_req_status 429;
+    limit_conn_status 429;
+    limit_conn market_monitor_connections 10;
+    access_log /var/log/nginx/market-monitor-access.log;
+    error_log /var/log/nginx/market-monitor-error.log warn;
+
+    # This site is read-only. The server 'if' only returns, never rewrites routes.
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+    if ($request_uri ~ "^.{2049}") { return 414; }
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+    add_header Cache-Control no-store always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" always;
+
+    location = / { try_files /index.html =404; }
+    location = /index.html { try_files /index.html =404; }
+    location = /market { return 301 /market/$is_args$args; }
+    location = /market/ { try_files /market/index.html =404; }
+    location = /market/index.html { try_files /market/index.html =404; }
+    location = /market/app.js { try_files /market/app.js =404; }
+    location = /market/manifest.webmanifest { default_type application/manifest+json; try_files /market/manifest.webmanifest =404; }
+    location = /market/icon.svg { default_type image/svg+xml; try_files /market/icon.svg =404; }
+    location = /market/apple-touch-icon.png { default_type image/png; try_files /market/apple-touch-icon.png =404; }
+    location = /market/health { default_type application/json; return 200 '{"ok":true,"service":"market-monitor-static"}'; }
+    location = /market/v1/indices { set $market_monitor_api_path /v1/indices; include /etc/nginx/market-monitor/proxy.inc; }
+    location = /market/v1/indices/catalog { set $market_monitor_api_path /v1/indices/catalog; include /etc/nginx/market-monitor/proxy.inc; }
+    location = /market/v1/stocks { set $market_monitor_api_path /v1/stocks; include /etc/nginx/market-monitor/proxy.inc; }
+    location = /market/v1/history { set $market_monitor_api_path /v1/history; include /etc/nginx/market-monitor/proxy.inc; }
+    location / { return 404; }
+}

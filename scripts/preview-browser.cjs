@@ -11,6 +11,9 @@ const assets = {
   '/': ['apps/browser/index.html', 'text/html; charset=utf-8'],
   '/app.js': ['apps/browser/dist/app.js', 'text/javascript; charset=utf-8'],
   '/app.js.map': ['apps/browser/dist/app.js.map', 'application/json; charset=utf-8'],
+  '/manifest.webmanifest': ['apps/browser/manifest.webmanifest', 'application/manifest+json'],
+  '/icon.svg': ['apps/browser/icon.svg', 'image/svg+xml'],
+  '/apple-touch-icon.png': ['apps/browser/apple-touch-icon.png', 'image/png'],
 };
 
 function createBrowserPreview(provider = () => fetchProvider({ ...process.env, MARKET_PROVIDER: process.env.MARKET_PROVIDER || 'demo' }),
